@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -43,7 +44,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -467,13 +470,15 @@ fun LoopCheckCell(
  */
 enum class LoopLogButtonStyle {
     PRIMARY,
+    SOFT,
     SOFT_OUTLINED,
     MUTED,
+    SURFACE,
 }
 
 /**
- * Warm Soft rounded pill button supporting solid primary, soft-outlined secondary
- * (for non-primary workout templates), and muted variants.
+ * Warm Soft rounded pill button supporting solid primary, soft-filled,
+ * soft-outlined secondary (for non-primary workout templates), muted, and crisp surface variants.
  */
 @Composable
 fun LoopLogPillButton(
@@ -489,24 +494,32 @@ fun LoopLogPillButton(
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val tapBounce = remember { Animatable(1f) }
 
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.94f else 1f,
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.93f else 1f,
         animationSpec = LoopLogMotion.jellyCheckSpring(),
-        label = "PillButtonScale",
+        label = "PillButtonPressScale",
     )
+    val scale = pressScale * tapBounce.value
 
     val containerColor = when (style) {
         LoopLogButtonStyle.PRIMARY -> accentColor
+        LoopLogButtonStyle.SOFT -> softAccentColor
         LoopLogButtonStyle.SOFT_OUTLINED -> softAccentColor
         LoopLogButtonStyle.MUTED -> colors.surfaceMuted
+        LoopLogButtonStyle.SURFACE -> colors.surface
     }
     val contentColor = when (style) {
         LoopLogButtonStyle.PRIMARY -> colors.onAccent
+        LoopLogButtonStyle.SOFT -> accentColor
         LoopLogButtonStyle.SOFT_OUTLINED -> accentColor
         LoopLogButtonStyle.MUTED -> colors.textPrimary
+        LoopLogButtonStyle.SURFACE -> colors.textPrimary
     }
     val border = when (style) {
         LoopLogButtonStyle.SOFT_OUTLINED -> BorderStroke(1.5.dp, accentColor.copy(alpha = 0.34f))
@@ -519,14 +532,26 @@ fun LoopLogPillButton(
                 scaleX = scale
                 scaleY = scale
                 alpha = if (enabled) 1f else 0.5f
-            },
-        onClick = onClick,
-        enabled = enabled,
+            }
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = contentColor.copy(alpha = 0.25f)),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    scope.launch {
+                        tapBounce.snapTo(0.91f)
+                        tapBounce.animateTo(1f, animationSpec = LoopLogMotion.jellyCheckSpring())
+                    }
+                    onClick()
+                },
+            ),
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
         border = border,
-        interactionSource = interactionSource,
     ) {
         Row(
             modifier = Modifier.padding(contentPadding),

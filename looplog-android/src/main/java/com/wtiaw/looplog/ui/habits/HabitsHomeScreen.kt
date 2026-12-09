@@ -1,12 +1,19 @@
 package com.wtiaw.looplog.ui.habits
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -37,6 +44,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +55,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,8 +107,8 @@ fun HabitsHomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 132.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 122.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Header: Title + Today Date + "+ 新建"
         item(key = "habits_header") {
@@ -238,31 +249,34 @@ private fun WaterWidgetCard(
         }
     }
 
-    LoopLogCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LoopLogCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Row 1: Clickable header opening WaterLogDrawerSheet
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClick = onOpenLogs)
-                    .padding(vertical = 2.dp),
+                    .padding(vertical = 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(colors.waterSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    WaterDropIcon(size = 18.dp, tint = colors.water)
+                    WaterDropIcon(size = 17.dp, tint = colors.water)
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -282,12 +296,12 @@ private fun WaterWidgetCard(
                     }
                     WaterWaveProgressBar(
                         progress = progress,
-                        height = 11.dp,
+                        height = 9.dp,
                     )
                 }
             }
 
-            // Row 2: 3 customizable step pills + undo button
+            // Row 2: 3 customizable step pills + circular undo button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -297,10 +311,10 @@ private fun WaterWidgetCard(
                     text = "+${steps[0]}",
                     onClick = { onAddWater(steps[0]) },
                     modifier = Modifier.weight(1f),
-                    style = LoopLogButtonStyle.SOFT_OUTLINED,
+                    style = LoopLogButtonStyle.SOFT,
                     accentColor = colors.water,
                     softAccentColor = colors.waterSoft,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 )
                 LoopLogPillButton(
                     text = "+${steps[1]} ml",
@@ -308,22 +322,34 @@ private fun WaterWidgetCard(
                     modifier = Modifier.weight(1f),
                     style = LoopLogButtonStyle.PRIMARY,
                     accentColor = colors.water,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 )
                 LoopLogPillButton(
                     text = "+${steps[2]}",
                     onClick = { onAddWater(steps[2]) },
                     modifier = Modifier.weight(1f),
                     style = LoopLogButtonStyle.MUTED,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                 )
-                LoopLogPillButton(
-                    text = "↺",
-                    onClick = onUndoWater,
-                    enabled = water.logs.isNotEmpty(),
-                    style = LoopLogButtonStyle.MUTED,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .alpha(if (water.logs.isNotEmpty()) 1f else 0.45f)
+                        .clip(CircleShape)
+                        .background(colors.surfaceMuted)
+                        .clickable(
+                            enabled = water.logs.isNotEmpty(),
+                            role = Role.Button,
+                            onClick = onUndoWater,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "↺",
+                        style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.textPrimary,
+                    )
+                }
             }
         }
     }
@@ -338,8 +364,29 @@ private fun MedWidgetCard(
     val typography = LoopLogTheme.typography
     val doneCount = remember(med.slots) { med.slots.count { it.done } }
 
-    LoopLogCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    val badgeBg by animateColorAsState(
+        targetValue = if (med.slots.isNotEmpty() && doneCount == med.slots.size) colors.habitSoft else colors.medSoft,
+        label = "MedBadgeBg",
+    )
+    val badgeText by animateColorAsState(
+        targetValue = if (med.slots.isNotEmpty() && doneCount == med.slots.size) colors.habit else colors.med,
+        label = "MedBadgeText",
+    )
+    val badgeScale = remember { Animatable(1f) }
+    var lastDoneCount by remember { mutableStateOf(doneCount) }
+    LaunchedEffect(doneCount) {
+        if (doneCount != lastDoneCount) {
+            lastDoneCount = doneCount
+            badgeScale.snapTo(1.16f)
+            badgeScale.animateTo(1f, animationSpec = LoopLogMotion.jellyCheckSpring())
+        }
+    }
+
+    LoopLogCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -366,15 +413,33 @@ private fun MedWidgetCard(
                 }
                 Box(
                     modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = badgeScale.value
+                            scaleY = badgeScale.value
+                        }
                         .clip(CircleShape)
-                        .background(colors.medSoft)
+                        .background(badgeBg)
                         .padding(horizontal = 9.dp, vertical = 3.dp),
                 ) {
-                    Text(
-                        text = "$doneCount / ${med.slots.size}",
-                        style = typography.numericBody.copy(fontSize = 12.spCompat()),
-                        color = colors.med,
-                    )
+                    AnimatedContent(
+                        targetState = doneCount,
+                        transitionSpec = {
+                            if (targetState > initialState) {
+                                (slideInVertically { it / 2 } + fadeIn()) togetherWith
+                                    (slideOutVertically { -it / 2 } + fadeOut())
+                            } else {
+                                (slideInVertically { -it / 2 } + fadeIn()) togetherWith
+                                    (slideOutVertically { it / 2 } + fadeOut())
+                            }
+                        },
+                        label = "MedDoneCounter",
+                    ) { count ->
+                        Text(
+                            text = "$count / ${med.slots.size}",
+                            style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                            color = badgeText,
+                        )
+                    }
                 }
             }
 
@@ -416,19 +481,40 @@ internal fun MedSlotRow(
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
+    val haptic = LocalHapticFeedback.current
     val targetBg = when {
         done -> colors.habitSoft
         isDue -> colors.workoutSoft
         else -> colors.surfaceMuted
     }
     val rowBg by animateColorAsState(targetValue = targetBg, label = "MedSlotBg")
+    val rowScale = remember { Animatable(1f) }
+    var previousDone by remember { mutableStateOf(done) }
+    LaunchedEffect(done) {
+        if (done != previousDone) {
+            previousDone = done
+            if (done) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                rowScale.snapTo(0.965f)
+                rowScale.animateTo(1.015f, animationSpec = LoopLogMotion.jellyCheckSpring())
+                rowScale.animateTo(1f, animationSpec = LoopLogMotion.jellyCheckSpring())
+            } else {
+                rowScale.snapTo(0.98f)
+                rowScale.animateTo(1f, animationSpec = LoopLogMotion.jellyCheckSpring())
+            }
+        }
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .graphicsLayer {
+                scaleX = rowScale.value
+                scaleY = rowScale.value
+            }
+            .clip(RoundedCornerShape(13.dp))
             .background(rowBg)
-            .padding(horizontal = 11.dp, vertical = 8.dp),
+            .padding(horizontal = 11.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -463,24 +549,33 @@ internal fun MedSlotRow(
             )
         }
 
-        if (done) {
-            Text(
-                text = "✓ ${actualTime?.takeIf { it.isNotBlank() } ?: planTime}",
-                style = typography.numericBody.copy(fontSize = 12.spCompat()),
-                color = colors.habit,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onToggle)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        } else {
-            LoopLogPillButton(
-                text = "服药",
-                onClick = onToggle,
-                style = if (isDue) LoopLogButtonStyle.PRIMARY else LoopLogButtonStyle.MUTED,
-                accentColor = colors.workout,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-            )
+        AnimatedContent(
+            targetState = done,
+            transitionSpec = {
+                (scaleIn(initialScale = 0.75f, animationSpec = LoopLogMotion.jellyCheckSpring()) + fadeIn()) togetherWith
+                    (scaleOut(targetScale = 0.82f) + fadeOut())
+            },
+            label = "MedSlotAction",
+        ) { isDone ->
+            if (isDone) {
+                Text(
+                    text = "✓ ${actualTime?.takeIf { it.isNotBlank() } ?: planTime}",
+                    style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                    color = colors.habit,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onToggle)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            } else {
+                LoopLogPillButton(
+                    text = "服药",
+                    onClick = onToggle,
+                    style = if (isDue) LoopLogButtonStyle.PRIMARY else LoopLogButtonStyle.SURFACE,
+                    accentColor = colors.workout,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -503,7 +598,10 @@ private fun PinnedNumericalCard(
     }
     val dirLabel = if (item.direction == HabitTargetDirection.AT_MOST) "上限" else "目标"
 
-    LoopLogCard(modifier = Modifier.fillMaxWidth()) {
+    LoopLogCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -583,14 +681,14 @@ private fun HabitMatrixCard(
                     },
                 )
             },
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
     ) {
         Column {
             // Shared 5-Day Date Ruler
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -754,7 +852,7 @@ private fun HabitMatrixRowItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 9.dp),
+            .padding(vertical = 7.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -832,10 +930,10 @@ private fun HabitMatrixRowItem(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .padding(top = 6.dp)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(colors.workoutSoft)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -853,7 +951,7 @@ private fun HabitMatrixRowItem(
                     text = "▶ 去开练",
                     onClick = { onQuickStartWorkout(habit.recommendedTemplateName) },
                     accentColor = colors.workout,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }

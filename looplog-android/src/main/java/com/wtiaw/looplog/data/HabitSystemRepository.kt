@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
 import org.isoron.uhabits.core.models.NumericalHabitType
 
 class HabitSystemRepository internal constructor(
-    private val loop: UHabitsStore,
+    internal val loop: UHabitsStore,
     private val db: LoopLogExtDatabase,
     private val clock: Clock,
 ) {
@@ -53,6 +53,11 @@ class HabitSystemRepository internal constructor(
     private val training = db.trainingAndBody()
     private val mutex = Mutex()
     private val refreshTick = MutableStateFlow(0L)
+    internal val habitChanges: Flow<Long> get() = refreshTick
+
+    internal suspend fun <T> withHabitReadLock(read: suspend () -> T): T = mutex.withLock { read() }
+
+    internal suspend fun <T> withHabitWriteRecovery(action: suspend () -> T): T = mutate(action)
 
     /** The matrix spans the five calendar days through [windowEndDate], inclusive. */
     fun observeHabitsSnapshot(today: LocalDate, windowEndDate: LocalDate): Flow<HabitsDataSnapshot> =
@@ -106,7 +111,7 @@ class HabitSystemRepository internal constructor(
                     habitId = sugar,
                     presetType = HabitPresetType.STANDARD_NUM,
                     targetDirection = HabitTargetDirection.AT_MOST,
-                    pinHomeCard = true,
+                    pinHomeCard = false,
                     quickStepsCsv = formatQuickStepsCsv(listOf(1)),
                 ),
             )
@@ -377,16 +382,28 @@ class HabitSystemRepository internal constructor(
             config.archived?.let { loop.setArchived(config.habitId, it) }
             recovery.deleteConfig(config.habitId)
         }
+        val pendingWorkoutChecks = mutableListOf<HabitDailySyncEntity>()
         for (entry in sync.pending()) {
+            if (meta.find(entry.habitId)?.presetType == HabitPresetType.WORKOUT_LINK) {
+                pendingWorkoutChecks.add(entry)
+                continue
+            }
             loop.setNumericalValue(entry.habitId, LocalDate.parse(entry.dateIso), entry.value)
             sync.mark(entry.copy(pending = false))
+        }
+        for ((dateIso, entries) in pendingWorkoutChecks.groupBy(HabitDailySyncEntity::dateIso)) {
+            loop.markBooleanEntriesComplete(entries.mapTo(mutableSetOf(), HabitDailySyncEntity::habitId), LocalDate.parse(dateIso))
+            for (entry in entries) sync.delete(entry.habitId, dateIso)
         }
     }
 
     private suspend fun archiveExpiredMedication(today: LocalDate) {
         val medication = meta.findPreset(HabitPresetType.MEDICATION) ?: return
         val end = medication.courseEndDateIso?.let(LocalDate::parse) ?: return
-        if (end < today && !loop.isArchived(medication.habitId)) loop.setArchived(medication.habitId, true)
+        if (end < today && !loop.isArchived(medication.habitId)) {
+            loop.setArchived(medication.habitId, true)
+            refreshTick.update { it + 1 }
+        }
     }
 
     private suspend fun <T> mutate(action: suspend () -> T): T = mutex.withLock {

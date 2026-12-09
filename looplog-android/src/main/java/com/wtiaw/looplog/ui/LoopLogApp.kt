@@ -1,9 +1,15 @@
 package com.wtiaw.looplog.ui
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -12,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -27,13 +31,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wtiaw.looplog.data.AppUserSettings
+import com.wtiaw.looplog.data.BleScaleScanner
+import com.wtiaw.looplog.data.BodyRepository
 import com.wtiaw.looplog.data.HabitSystemRepository
 import com.wtiaw.looplog.data.PreferencesRepository
 import com.wtiaw.looplog.data.ThemeMode
+import com.wtiaw.looplog.data.TrackRepository
+import com.wtiaw.looplog.data.WorkoutRepository
 import com.wtiaw.looplog.designsystem.BodyTrendIcon
 import com.wtiaw.looplog.designsystem.DumbbellIcon
 import com.wtiaw.looplog.designsystem.HabitCheckIcon
@@ -41,28 +51,65 @@ import com.wtiaw.looplog.designsystem.LoopLogFloatingBottomBar
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.NavTabItem
 import com.wtiaw.looplog.designsystem.TrackCalendarDotsIcon
+import com.wtiaw.looplog.ui.body.BodyScreen
+import com.wtiaw.looplog.ui.body.BodyScreenCallbacks
+import com.wtiaw.looplog.ui.body.BodyViewModel
 import com.wtiaw.looplog.ui.habits.HabitsHomeScreen
 import com.wtiaw.looplog.ui.habits.HabitsScreenCallbacks
 import com.wtiaw.looplog.ui.habits.HabitsViewModel
+import com.wtiaw.looplog.ui.track.TrackScreen
+import com.wtiaw.looplog.ui.track.TrackScreenCallbacks
+import com.wtiaw.looplog.ui.track.TrackViewModel
+import com.wtiaw.looplog.ui.train.LiveWorkoutCallbacks
+import com.wtiaw.looplog.ui.train.LiveWorkoutScreen
+import com.wtiaw.looplog.ui.train.TrainCallbacks
+import com.wtiaw.looplog.ui.train.TrainHubScreen
+import com.wtiaw.looplog.ui.train.TrainViewModel
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 @Composable
 fun LoopLogApp(
     preferencesRepository: PreferencesRepository,
     habitSystemRepository: HabitSystemRepository,
+    workoutRepository: WorkoutRepository,
+    bodyRepository: BodyRepository,
+    trackRepository: TrackRepository,
     onDarkThemeResolved: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val appContext = remember(context) { context.applicationContext }
     val settings by preferencesRepository.settingsFlow.collectAsState(initial = AppUserSettings())
+
     val habitsViewModel: HabitsViewModel = viewModel(
         factory = remember(habitSystemRepository, preferencesRepository) {
             HabitsViewModel.Factory(habitSystemRepository, preferencesRepository)
         },
     )
+    val trainViewModel: TrainViewModel = viewModel(
+        factory = remember(appContext, workoutRepository) {
+            TrainViewModel.Factory(appContext, workoutRepository)
+        },
+    )
+    val bodyViewModel: BodyViewModel = viewModel(
+        factory = remember(appContext, bodyRepository, preferencesRepository) {
+            BodyViewModel.Factory(appContext, bodyRepository, preferencesRepository)
+        },
+    )
+    val trackViewModel: TrackViewModel = viewModel(
+        factory = remember(trackRepository, preferencesRepository) {
+            TrackViewModel.Factory(trackRepository, preferencesRepository)
+        },
+    )
+
     val habitsUiState by habitsViewModel.uiState.collectAsState()
+    val trainHubUiState by trainViewModel.hubUiState.collectAsState()
+    val liveWorkoutUiState by trainViewModel.liveUiState.collectAsState()
+    val isLiveOverlayOpen by trainViewModel.isLiveOverlayOpen.collectAsState()
+    val bodyUiState by bodyViewModel.uiState.collectAsState()
+    val trackUiState by trackViewModel.uiState.collectAsState()
 
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (settings.themeMode) {
@@ -87,7 +134,7 @@ fun LoopLogApp(
         }
 
         // SAF Document Picker: Import original Loop .db
-        val importLauncher = rememberLauncherForActivityResult(
+        val importLoopDbLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocument(),
         ) { uri: Uri? ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -107,7 +154,7 @@ fun LoopLogApp(
         }
 
         // SAF Document Creator: Export Loop-compatible .db
-        val exportLauncher = rememberLauncherForActivityResult(
+        val exportLoopDbLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
         ) { uri: Uri? ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -130,6 +177,52 @@ fun LoopLogApp(
                         .onFailure { showMsg("导出写入失败：${it.message}") }
                 }
             }
+        }
+
+        // SAF Document Picker: Vendor ZIP/CSV body export (Huawei / Xiaomi / OPPO)
+        val importVendorExportLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri: Uri? ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val pair = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val displayName = resolveDocumentDisplayName(context, uri)
+                        val ext = if (displayName.endsWith(".zip", ignoreCase = true)) ".zip" else ".csv"
+                        val out = File(context.cacheDir, "vendor_body_${System.currentTimeMillis()}$ext")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            out.outputStream().use { output -> input.copyTo(output) }
+                        } ?: error("无法读取导出包")
+                        out to displayName
+                    }
+                }
+                pair.onSuccess { (file, name) ->
+                    bodyViewModel.importVendorExportFile(file, name) { msg ->
+                        file.delete()
+                        showMsg(msg)
+                    }
+                }.onFailure {
+                    showMsg("读取导出文件失败：${it.message}")
+                }
+            }
+        }
+
+        // BLE runtime permissions launcher
+        val blePermissionLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestMultiplePermissions(),
+        ) { grants ->
+            if (grants.values.all { it }) {
+                bodyViewModel.startBleScan(showMsg)
+            } else {
+                showMsg("未授予蓝牙权限，无法扫描体脂秤")
+            }
+        }
+
+        // Health Connect permissions launcher
+        val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+            contract = remember(bodyViewModel) { bodyViewModel.healthConnectReader.createPermissionRequestContract() },
+        ) { granted ->
+            bodyViewModel.onHealthConnectPermissionsResult(granted, showMsg)
         }
 
         val visibleTabs = buildList {
@@ -184,7 +277,7 @@ fun LoopLogApp(
             }
         }
 
-        val habitsCallbacks = remember(habitsViewModel, settings.modules.trainEnabled) {
+        val habitsCallbacks = remember(habitsViewModel, trainViewModel, settings.modules.trainEnabled) {
             HabitsScreenCallbacks(
                 onAddWater = { ml -> habitsViewModel.addWater(ml) { err -> err?.let(showMsg) } },
                 onUndoWater = { habitsViewModel.undoWater { err -> err?.let(showMsg) } },
@@ -194,11 +287,83 @@ fun LoopLogApp(
                 onShiftWindow = { delta -> habitsViewModel.shiftWindow(delta) },
                 onResetWindowToToday = { habitsViewModel.resetWindowToToday() },
                 onToggleHabitDay = { id, date -> habitsViewModel.toggleHabitDay(id, date) { err -> err?.let(showMsg) } },
-                onQuickStartWorkout = {
-                    if (settings.modules.trainEnabled) selectedTabId = "train"
+                onQuickStartWorkout = { templateHint ->
+                    if (settings.modules.trainEnabled) {
+                        selectedTabId = "train"
+                        trainViewModel.startRecommendedOrNamedTemplate(templateHint, showMsg)
+                    }
                 },
                 onCreateOrUpdateHabit = { payload -> habitsViewModel.createOrUpdateHabit(payload, showMsg) },
                 onShowHint = showMsg,
+            )
+        }
+
+        val trainCallbacks = remember(trainViewModel) {
+            TrainCallbacks(
+                onStartFreeWorkout = { trainViewModel.startFreeWorkout(showMsg) },
+                onResumeActiveWorkout = { trainViewModel.openActiveWorkout() },
+                onStartTemplate = { templateId -> trainViewModel.startTemplate(templateId, showMsg) },
+                onCreateTemplate = { name, split, ids -> trainViewModel.createTemplate(name, split, ids, showMsg) },
+                onCreateCustomExercise = { name, group, rest ->
+                    trainViewModel.createCustomExercise(name, group, rest, showMsg)
+                },
+            )
+        }
+
+        val liveWorkoutCallbacks = remember(trainViewModel) {
+            LiveWorkoutCallbacks(
+                onCollapse = { trainViewModel.collapseLiveWorkout() },
+                onUpdateSet = { setId, weight, reps, completed, triggerRest, exerciseName ->
+                    trainViewModel.updateSet(setId, weight, reps, completed, triggerRest, exerciseName, showMsg)
+                },
+                onAddSet = { seId -> trainViewModel.addSet(seId, showMsg) },
+                onAddExercise = { exId -> trainViewModel.addExercise(exId, showMsg) },
+                onAdjustRest = { delta -> trainViewModel.adjustRest(delta) },
+                onSkipRest = { trainViewModel.skipRest() },
+                onFinishWorkout = { saveName -> trainViewModel.finishWorkout(saveName, showMsg) },
+                onDiscardWorkout = { trainViewModel.discardWorkout(showMsg) },
+            )
+        }
+
+        val bodyCallbacks = remember(bodyViewModel) {
+            BodyScreenCallbacks(
+                onSaveManualMetric = { kg, fat -> bodyViewModel.saveManualMetric(kg, fat, showMsg) },
+                onDeleteMetric = { id -> bodyViewModel.deleteMetric(id, showMsg) },
+                onSaveCircumference = { w, c, a, t -> bodyViewModel.saveCircumference(w, c, a, t, showMsg) },
+                onStartBleScan = {
+                    if (bodyViewModel.bleScanner.hasPermissions()) {
+                        bodyViewModel.startBleScan(showMsg)
+                    } else {
+                        blePermissionLauncher.launch(BleScaleScanner.requiredPermissions())
+                    }
+                },
+                onStopBleScan = { bodyViewModel.stopBleScan() },
+                onSyncHealthConnect = {
+                    bodyViewModel.syncHealthConnect(
+                        onNeedPermissions = { perms -> healthConnectPermissionLauncher.launch(perms) },
+                        onMessage = showMsg,
+                    )
+                },
+                onImportVendorExport = {
+                    importVendorExportLauncher.launch(
+                        arrayOf(
+                            "application/zip",
+                            "text/csv",
+                            "text/comma-separated-values",
+                            "text/plain",
+                            "*/*",
+                        ),
+                    )
+                },
+            )
+        }
+
+        val trackCallbacks = remember(trackViewModel) {
+            TrackScreenCallbacks(
+                onSelectDate = { trackViewModel.selectDate(it) },
+                onPreviousMonth = { trackViewModel.previousMonth() },
+                onNextMonth = { trackViewModel.nextMonth() },
+                onOpenSettings = { showSettings = true },
             )
         }
 
@@ -218,11 +383,65 @@ fun LoopLogApp(
                         state = habitsUiState,
                         callbacks = habitsCallbacks,
                     )
-                    "train" -> TrainTabScreen(onShowMessage = showMsg)
-                    "body" -> BodyTabScreen(settings = settings, onShowMessage = showMsg)
-                    "track" -> TrackTabScreen(
-                        settings = settings,
-                        onOpenSettings = { showSettings = true },
+                    "train" -> TrainHubScreen(
+                        state = trainHubUiState,
+                        callbacks = trainCallbacks,
+                    )
+                    "body" -> BodyScreen(
+                        state = bodyUiState,
+                        callbacks = bodyCallbacks,
+                    )
+                    "track" -> TrackScreen(
+                        state = trackUiState,
+                        callbacks = trackCallbacks,
+                    )
+                }
+            }
+
+            // Bottom floating bar hidden while full-screen Live Workout overlay is open
+            AnimatedVisibility(
+                visible = !(isLiveOverlayOpen && liveWorkoutUiState != null),
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Transparent,
+                                0.28f to colors.canvas.copy(alpha = 0.88f),
+                                0.55f to colors.canvas,
+                                1.0f to colors.canvas,
+                            ),
+                        )
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
+                ) {
+                    LoopLogFloatingBottomBar(
+                        tabs = visibleTabs,
+                        selectedTabId = selectedTabId,
+                        onTabSelected = { selectedTabId = it.id },
+                    )
+                }
+            }
+
+            // Full-screen Live Workout Overlay
+            AnimatedVisibility(
+                visible = isLiveOverlayOpen && liveWorkoutUiState != null,
+                enter = slideInVertically { it / 4 } + fadeIn(),
+                exit = slideOutVertically { it / 4 } + fadeOut(),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                liveWorkoutUiState?.let { liveState ->
+                    LiveWorkoutScreen(
+                        state = liveState,
+                        callbacks = liveWorkoutCallbacks,
+                        availableExercises = trainHubUiState.exercises,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(colors.canvas),
                     )
                 }
             }
@@ -233,28 +452,6 @@ fun LoopLogApp(
                     .align(Alignment.TopCenter)
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp),
             )
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.28f to colors.canvas.copy(alpha = 0.88f),
-                            0.55f to colors.canvas,
-                            1.0f to colors.canvas,
-                        ),
-                    )
-                    .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
-            ) {
-                LoopLogFloatingBottomBar(
-                    tabs = visibleTabs,
-                    selectedTabId = selectedTabId,
-                    onTabSelected = { selectedTabId = it.id },
-                )
-            }
         }
 
         if (!settings.onboardingCompleted) {
@@ -285,13 +482,23 @@ fun LoopLogApp(
                 },
                 onImportLoopDb = {
                     showSettings = false
-                    importLauncher.launch(arrayOf("*/*"))
+                    importLoopDbLauncher.launch(arrayOf("*/*"))
                 },
                 onExportLoopDb = {
                     showSettings = false
-                    exportLauncher.launch("uhabits-looplog-backup.db")
+                    exportLoopDbLauncher.launch("uhabits-looplog-backup.db")
                 },
             )
         }
     }
+}
+
+private fun resolveDocumentDisplayName(context: android.content.Context, uri: Uri): String {
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val name = cursor.getString(0)
+            if (!name.isNullOrBlank()) return name
+        }
+    }
+    return uri.lastPathSegment?.substringAfterLast('/') ?: "export.csv"
 }

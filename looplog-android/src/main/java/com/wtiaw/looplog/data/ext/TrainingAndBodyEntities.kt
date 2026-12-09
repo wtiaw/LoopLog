@@ -1,9 +1,11 @@
 package com.wtiaw.looplog.data.ext
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 import com.wtiaw.looplog.workoutcore.body.BodyMetricSource
 import com.wtiaw.looplog.workoutcore.workout.ExerciseRecordType
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
@@ -113,4 +115,22 @@ data class WorkoutSetEntity(
     val completed: Boolean = false,
     val durationSec: Int? = null,
     val distanceMeters: Double? = null,
+)
+
+data class TemplateWithExercises(
+    @Embedded val template: WorkoutTemplateEntity,
+    @Relation(parentColumn = "id", entityColumn = "templateId")
+    val exercises: List<TemplateExerciseEntity>,
+)
+
+data class SessionExerciseWithSets(
+    @Embedded val exercise: SessionExerciseEntity,
+    @Relation(parentColumn = "id", entityColumn = "sessionExerciseId")
+    val sets: List<WorkoutSetEntity>,
+)
+
+data class SessionWithExercises(
+    @Embedded val session: WorkoutSessionEntity,
+    @Relation(entity = SessionExerciseEntity::class, parentColumn = "id", entityColumn = "sessionId")
+    val exercises: List<SessionExerciseWithSets>,
 )

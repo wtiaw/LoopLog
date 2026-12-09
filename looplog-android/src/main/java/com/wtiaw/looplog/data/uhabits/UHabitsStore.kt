@@ -145,6 +145,20 @@ class UHabitsStore(context: Context) {
         }
     }
 
+    internal suspend fun markBooleanEntriesComplete(habitIds: Set<Long>, date: LocalDate) = access {
+        write {
+            val entryDate = toLoopLocalDate(date)
+            for (id in habitIds) {
+                val habit = habits.getById(id)?.takeUnless { it.isArchived || it.isNumerical } ?: continue
+                val entry = habit.originalEntries.get(entryDate)
+                if (entry.value != Entry.YES_MANUAL) {
+                    habit.originalEntries.add(entry.copy(value = Entry.YES_MANUAL))
+                    habit.recompute()
+                }
+            }
+        }
+    }
+
     suspend fun setNumericalValue(habitId: Long, date: LocalDate, value: Double) = access {
         setNumericalEntry(habitId, date) { toStoredValue(value) }
     }
