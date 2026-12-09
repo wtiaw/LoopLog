@@ -10,6 +10,7 @@ import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
 import com.wtiaw.looplog.workoutcore.bridge.HabitTargetDirection
 import com.wtiaw.looplog.workoutcore.bridge.MedScheduleSlot
 import com.wtiaw.looplog.workoutcore.bridge.MedSlotItem
+import com.wtiaw.looplog.workoutcore.bridge.WorkoutTriggerScope
 import com.wtiaw.looplog.workoutcore.workout.BuiltInTemplateSeeds
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSession
@@ -73,24 +74,28 @@ internal fun buildHabitsSnapshot(
             HabitPresetType.MEDICATION -> {
                 val logsBySlot = logs.associateBy(HabitEntryLogEntity::slotId)
                 val slots = extensions.medSlots.filter { it.slot.habitId == id && it.slot.enabled }
-                med = MedWidgetData(id, slots.map { relation ->
-                    val slot = relation.toDomain()
-                    val log = logsBySlot[slot.id]
-                    val plan = LocalTime.of(slot.hour, slot.minute)
-                    val actual = log?.let { Instant.ofEpochMilli(it.actualLoggedAtMs).atZone(now.zone) }
-                    MedSlotStatus(
-                        slotId = slot.id,
-                        planTime = plan.format(timeFormat),
-                        hour = slot.hour,
-                        minute = slot.minute,
-                        sceneTag = slot.sceneTag,
-                        itemsSummary = slot.items.summary(),
-                        items = slot.items,
-                        done = log != null,
-                        actualTime = actual?.format(timeFormat),
-                        isDue = log == null && !now.toLocalDateTime().isBefore(today.atTime(plan)),
-                    )
-                })
+                med = MedWidgetData(
+                    habitId = id,
+                    slots = slots.map { relation ->
+                        val slot = relation.toDomain()
+                        val log = logsBySlot[slot.id]
+                        val plan = LocalTime.of(slot.hour, slot.minute)
+                        val actual = log?.let { Instant.ofEpochMilli(it.actualLoggedAtMs).atZone(now.zone) }
+                        MedSlotStatus(
+                            slotId = slot.id,
+                            planTime = plan.format(timeFormat),
+                            hour = slot.hour,
+                            minute = slot.minute,
+                            sceneTag = slot.sceneTag,
+                            itemsSummary = slot.items.summary(),
+                            items = slot.items,
+                            done = log != null,
+                            actualTime = actual?.format(timeFormat),
+                            isDue = log == null && !now.toLocalDateTime().isBefore(today.atTime(plan)),
+                        )
+                    },
+                    courseEndDateIso = meta?.courseEndDateIso,
+                )
             }
             else -> {
                 if (habit.isNumerical && meta?.pinHomeCard == true) {
@@ -117,11 +122,15 @@ internal fun buildHabitsSnapshot(
                     recommendedTemplateName = if (todayDone) null else extensions.recommendedName(link),
                     freqNum = habit.frequency.numerator,
                     freqDen = habit.frequency.denominator,
+                    reminderCopy = habit.question,
                     unit = habit.unit,
                     targetValue = habit.targetValue,
                     targetDirection = habit.targetType.toTargetDirection(),
                     quickStep = parseQuickStepsCsv(meta?.quickStepsCsv).firstOrNull() ?: 1.0,
                     pinHomeCard = meta?.pinHomeCard == true,
+                    workoutWeeklyTarget = link?.weeklyTarget ?: 3,
+                    workoutTriggerScope = link?.triggerScope ?: WorkoutTriggerScope.ANY_WORKOUT,
+                    workoutRotateTemplates = link?.rotationTemplateIdsCsv?.isNotBlank() ?: true,
                 )
             }
         }

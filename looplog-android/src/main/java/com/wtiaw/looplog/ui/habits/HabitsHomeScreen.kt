@@ -98,9 +98,16 @@ fun HabitsHomeScreen(
 
     var showWaterLogDrawer by remember { mutableStateOf(false) }
     var showMedManageSheet by remember { mutableStateOf(false) }
-    var editingMatrixHabit by remember { mutableStateOf<MatrixHabitUi?>(null) }
     var showCreateTypeSheet by remember { mutableStateOf(false) }
-    var pendingCreateType by remember { mutableStateOf<CreateHabitType?>(null) }
+    var editorRequest by remember { mutableStateOf<HabitEditorRequest?>(null) }
+
+    val openHabitEditor: (MatrixHabitUi) -> Unit = { habit ->
+        editorRequest = when (habit.presetType) {
+            HabitPresetType.STANDARD_NUM -> HabitEditorRequest.Num(habit)
+            HabitPresetType.WORKOUT_LINK -> HabitEditorRequest.WorkoutLink(habit)
+            else -> HabitEditorRequest.Bool(habit)
+        }
+    }
 
     val visibleMatrixHabits = remember(state.matrixHabits, state.trainEnabled) {
         state.matrixHabits.filter { habit ->
@@ -151,7 +158,7 @@ fun HabitsHomeScreen(
         state.waterCard?.let { water ->
             item(key = "widget_water_${water.habitId}") {
                 LoopLogSwipeActionContainer(
-                    onEdit = { pendingCreateType = CreateHabitType.WATER },
+                    onEdit = { editorRequest = HabitEditorRequest.Water(water) },
                     onDelete = { callbacks.onDeleteHabit(water.habitId) },
                 ) {
                     WaterWidgetCard(
@@ -175,6 +182,12 @@ fun HabitsHomeScreen(
                         med = med,
                         onToggleSlot = callbacks.onToggleMedSlot,
                         onManageClick = { showMedManageSheet = true },
+                        onEditSlot = { slot ->
+                            editorRequest = HabitEditorRequest.MedSlot(
+                                existingSlot = slot,
+                                existingCourseEndDateIso = med.courseEndDateIso,
+                            )
+                        },
                         onDeleteSlot = callbacks.onDeleteMedSlot,
                     )
                 }
@@ -187,9 +200,7 @@ fun HabitsHomeScreen(
             key = { item -> "widget_num_${item.habitId}" },
         ) { item ->
             val editAction: () -> Unit = {
-                state.matrixHabits.firstOrNull { it.habitId == item.habitId }?.let {
-                    editingMatrixHabit = it
-                }
+                state.matrixHabits.firstOrNull { it.habitId == item.habitId }?.let(openHabitEditor)
             }
             LoopLogSwipeActionContainer(
                 onEdit = editAction,
@@ -249,7 +260,7 @@ fun HabitsHomeScreen(
                     state = state,
                     visibleHabits = visibleMatrixHabits,
                     callbacks = callbacks,
-                    onEditHabit = { editingMatrixHabit = it },
+                    onEditHabit = openHabitEditor,
                 )
             }
         }
@@ -261,7 +272,7 @@ fun HabitsHomeScreen(
             onDeleteLog = callbacks.onDeleteWaterLog,
             onEditWater = {
                 showWaterLogDrawer = false
-                pendingCreateType = CreateHabitType.WATER
+                editorRequest = HabitEditorRequest.Water(state.waterCard)
             },
             onRemoveWater = {
                 showWaterLogDrawer = false
@@ -272,38 +283,29 @@ fun HabitsHomeScreen(
     }
 
     if (showMedManageSheet && state.medCard != null) {
+        val med = state.medCard
         MedManageSheet(
-            med = state.medCard,
+            med = med,
             onAddSlot = {
                 showMedManageSheet = false
-                pendingCreateType = CreateHabitType.MED
+                editorRequest = HabitEditorRequest.MedSlot(
+                    existingSlot = null,
+                    existingCourseEndDateIso = med.courseEndDateIso,
+                )
             },
-            onUpdateSlot = callbacks.onUpdateMedSlot,
+            onEditSlot = { slot ->
+                showMedManageSheet = false
+                editorRequest = HabitEditorRequest.MedSlot(
+                    existingSlot = slot,
+                    existingCourseEndDateIso = med.courseEndDateIso,
+                )
+            },
             onDeleteSlot = callbacks.onDeleteMedSlot,
             onRemoveWidget = {
                 showMedManageSheet = false
-                callbacks.onDeleteHabit(state.medCard.habitId)
+                callbacks.onDeleteHabit(med.habitId)
             },
             onDismiss = { showMedManageSheet = false },
-        )
-    }
-
-    editingMatrixHabit?.let { habit ->
-        EditHabitSheet(
-            habit = habit,
-            onSave = { id, name, freqNum, freqDen, target, unit, pinHome, step ->
-                callbacks.onUpdateBasicHabit(id, name, freqNum, freqDen, target, unit, pinHome, step)
-                editingMatrixHabit = null
-            },
-            onEditWorkoutLink = {
-                editingMatrixHabit = null
-                pendingCreateType = CreateHabitType.WORKOUT_LINK
-            },
-            onDelete = { id ->
-                editingMatrixHabit = null
-                callbacks.onDeleteHabit(id)
-            },
-            onDismiss = { editingMatrixHabit = null },
         )
     }
 
@@ -315,22 +317,65 @@ fun HabitsHomeScreen(
             hasWorkoutLink = state.hasWorkoutLink,
             onSelectType = { type ->
                 showCreateTypeSheet = false
-                pendingCreateType = type
+                editorRequest = when (type) {
+                    CreateHabitType.BOOL -> HabitEditorRequest.Bool(null)
+                    CreateHabitType.NUM -> HabitEditorRequest.Num(null)
+                    CreateHabitType.WATER -> HabitEditorRequest.Water(state.waterCard)
+                    CreateHabitType.MED -> HabitEditorRequest.MedSlot(
+                        existingSlot = null,
+                        existingCourseEndDateIso = state.medCard?.courseEndDateIso,
+                    )
+                    CreateHabitType.WORKOUT_LINK -> HabitEditorRequest.WorkoutLink(
+                        state.matrixHabits.firstOrNull { it.presetType == HabitPresetType.WORKOUT_LINK },
+                    )
+                }
             },
             onDismiss = { showCreateTypeSheet = false },
         )
     }
 
-    pendingCreateType?.let { type ->
-        CreateHabitConfigSheet(
-            type = type,
+    editorRequest?.let { request ->
+        val deleteAction: (() -> Unit)? = when (request) {
+            is HabitEditorRequest.Bool -> request.existing?.let { h ->
+                {
+                    editorRequest = null
+                    callbacks.onDeleteHabit(h.habitId)
+                }
+            }
+            is HabitEditorRequest.Num -> request.existing?.let { h ->
+                {
+                    editorRequest = null
+                    callbacks.onDeleteHabit(h.habitId)
+                }
+            }
+            is HabitEditorRequest.Water -> request.existing?.let { w ->
+                {
+                    editorRequest = null
+                    callbacks.onDeleteHabit(w.habitId)
+                }
+            }
+            is HabitEditorRequest.MedSlot -> request.existingSlot?.let { slot ->
+                {
+                    editorRequest = null
+                    callbacks.onDeleteMedSlot(slot.id)
+                }
+            }
+            is HabitEditorRequest.WorkoutLink -> request.existing?.let { h ->
+                {
+                    editorRequest = null
+                    callbacks.onDeleteHabit(h.habitId)
+                }
+            }
+        }
+        HabitEditorSheet(
+            request = request,
             userWeightKg = state.userWeightKg,
-            existingWaterCard = state.waterCard,
             onSave = { payload ->
                 callbacks.onCreateOrUpdateHabit(payload)
-                pendingCreateType = null
+                editorRequest = null
             },
-            onDismiss = { pendingCreateType = null },
+            onDelete = deleteAction,
+            onDismiss = { editorRequest = null },
         )
     }
 }
@@ -475,6 +520,7 @@ private fun MedWidgetCard(
     med: MedCardUi,
     onToggleSlot: (String) -> Unit,
     onManageClick: () -> Unit,
+    onEditSlot: (MedSlotUi) -> Unit,
     onDeleteSlot: (String) -> Unit,
 ) {
     val colors = LoopLogTheme.colors
@@ -580,7 +626,7 @@ private fun MedWidgetCard(
                 med.slots.forEach { slot ->
                     LoopLogSwipeActionContainer(
                         cornerRadius = 13.dp,
-                        onEdit = onManageClick,
+                        onEdit = { onEditSlot(slot) },
                         onDelete = { onDeleteSlot(slot.id) },
                     ) {
                         MedSlotRow(

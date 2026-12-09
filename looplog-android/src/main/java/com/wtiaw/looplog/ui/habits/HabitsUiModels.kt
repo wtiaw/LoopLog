@@ -51,6 +51,7 @@ data class MedSlotUi(
 data class MedCardUi(
     val habitId: Long,
     val slots: List<MedSlotUi>,
+    val courseEndDateIso: String? = null,
 )
 
 @Immutable
@@ -76,11 +77,15 @@ data class MatrixHabitUi(
     val recommendedTemplateName: String?,
     val freqNum: Int = 1,
     val freqDen: Int = 1,
+    val reminderCopy: String = "",
     val unit: String = "",
     val targetValue: Double = 1.0,
     val targetDirection: HabitTargetDirection = HabitTargetDirection.AT_LEAST,
     val quickStep: Double = 1.0,
     val pinHomeCard: Boolean = false,
+    val workoutWeeklyTarget: Int = 3,
+    val workoutTriggerScope: WorkoutTriggerScope = WorkoutTriggerScope.ANY_WORKOUT,
+    val workoutRotateTemplates: Boolean = true,
 )
 
 @Immutable
@@ -108,6 +113,7 @@ sealed interface CreateHabitPayload {
         val freqNum: Int,
         val freqDen: Int,
         val reminderCopy: String,
+        val editingHabitId: Long? = null,
     ) : CreateHabitPayload
 
     @Immutable
@@ -118,6 +124,7 @@ sealed interface CreateHabitPayload {
         val target: Double,
         val quickStep: Double,
         val pinHomeCard: Boolean,
+        val editingHabitId: Long? = null,
     ) : CreateHabitPayload
 
     @Immutable
@@ -133,6 +140,8 @@ sealed interface CreateHabitPayload {
         val sceneTag: MedSceneTag,
         val items: List<MedItemInput>,
         val courseDays: Int?,
+        val editingSlotId: String? = null,
+        val preserveCourseEndDateIso: String? = null,
     ) : CreateHabitPayload
 
     @Immutable
@@ -152,18 +161,44 @@ enum class CreateHabitType {
 }
 
 @Immutable
+sealed interface HabitEditorRequest {
+    val type: CreateHabitType
+
+    @Immutable
+    data class Bool(val existing: MatrixHabitUi? = null) : HabitEditorRequest {
+        override val type: CreateHabitType = CreateHabitType.BOOL
+    }
+
+    @Immutable
+    data class Num(val existing: MatrixHabitUi? = null) : HabitEditorRequest {
+        override val type: CreateHabitType = CreateHabitType.NUM
+    }
+
+    @Immutable
+    data class Water(val existing: WaterCardUi? = null) : HabitEditorRequest {
+        override val type: CreateHabitType = CreateHabitType.WATER
+    }
+
+    @Immutable
+    data class MedSlot(
+        val existingSlot: MedSlotUi? = null,
+        val existingCourseEndDateIso: String? = null,
+    ) : HabitEditorRequest {
+        override val type: CreateHabitType = CreateHabitType.MED
+    }
+
+    @Immutable
+    data class WorkoutLink(val existing: MatrixHabitUi? = null) : HabitEditorRequest {
+        override val type: CreateHabitType = CreateHabitType.WORKOUT_LINK
+    }
+}
+
+@Immutable
 data class HabitsScreenCallbacks(
     val onAddWater: (ml: Int) -> Unit = {},
     val onUndoWater: () -> Unit = {},
     val onDeleteWaterLog: (logId: String) -> Unit = {},
     val onToggleMedSlot: (slotId: String) -> Unit = {},
-    val onUpdateMedSlot: (
-        slotId: String,
-        hour: Int,
-        minute: Int,
-        sceneTag: MedSceneTag,
-        items: List<MedItemInput>,
-    ) -> Unit = { _, _, _, _, _ -> },
     val onDeleteMedSlot: (slotId: String) -> Unit = {},
     val onBumpNumerical: (habitId: Long, delta: Double) -> Unit = { _, _ -> },
     val onShiftWindow: (deltaDays: Int) -> Unit = {},
@@ -171,16 +206,6 @@ data class HabitsScreenCallbacks(
     val onToggleHabitDay: (habitId: Long, date: LocalDate) -> Unit = { _, _ -> },
     val onQuickStartWorkout: (templateName: String?) -> Unit = {},
     val onCreateOrUpdateHabit: (payload: CreateHabitPayload) -> Unit = {},
-    val onUpdateBasicHabit: (
-        habitId: Long,
-        name: String,
-        freqNum: Int?,
-        freqDen: Int?,
-        targetValue: Double?,
-        unit: String?,
-        pinHomeCard: Boolean?,
-        quickStep: Double?,
-    ) -> Unit = { _, _, _, _, _, _, _, _ -> },
     val onDeleteHabit: (habitId: Long) -> Unit = {},
     val onShowHint: (message: String) -> Unit = {},
 )

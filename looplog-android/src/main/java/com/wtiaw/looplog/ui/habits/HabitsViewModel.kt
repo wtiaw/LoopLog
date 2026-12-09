@@ -10,7 +10,6 @@ import com.wtiaw.looplog.data.HabitsDataSnapshot
 import com.wtiaw.looplog.data.PreferencesRepository
 import com.wtiaw.looplog.designsystem.LoopCheckState
 import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
-import com.wtiaw.looplog.workoutcore.bridge.MedSceneTag
 import com.wtiaw.looplog.workoutcore.bridge.WorkoutTriggerScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,59 +92,6 @@ class HabitsViewModel(
         }
     }
 
-    fun updateMedSlot(
-        slotId: String,
-        hour: Int,
-        minute: Int,
-        sceneTag: MedSceneTag,
-        items: List<MedItemInput>,
-        onMessage: (String) -> Unit = {},
-    ) {
-        viewModelScope.launch {
-            runCatching {
-                repository.updateMedSlot(
-                    slotId = slotId,
-                    hour = hour,
-                    minute = minute,
-                    sceneTag = sceneTag,
-                    items = items.map { it.name to it.amount },
-                )
-            }.onSuccess { onMessage("已更新用药时段") }
-                .onFailure { onMessage("更新时段失败：${it.message}") }
-        }
-    }
-
-    fun updateBasicHabit(
-        habitId: Long,
-        name: String,
-        freqNum: Int?,
-        freqDen: Int?,
-        targetValue: Double?,
-        unit: String?,
-        pinHomeCard: Boolean?,
-        quickStep: Double?,
-        onMessage: (String) -> Unit = {},
-    ) {
-        viewModelScope.launch {
-            runCatching {
-                repository.updateBasicHabit(
-                    habitId = habitId,
-                    name = name,
-                    freqNum = freqNum,
-                    freqDen = freqDen,
-                    targetValue = targetValue,
-                    unit = unit,
-                    pinHomeCard = pinHomeCard,
-                    quickStep = quickStep,
-                )
-            }.onSuccess {
-                onMessage("已更新「$name」")
-            }.onFailure {
-                onMessage("更新习惯失败：${it.message}")
-            }
-        }
-    }
-
     fun deleteHabit(habitId: Long, onMessage: (String) -> Unit = {}) {
         viewModelScope.launch {
             runCatching { repository.deleteHabit(habitId) }
@@ -180,25 +126,50 @@ class HabitsViewModel(
 
     fun createOrUpdateHabit(payload: CreateHabitPayload, onMessage: (String) -> Unit) {
         viewModelScope.launch {
+            var isEdit = false
             val result = runCatching {
                 when (payload) {
                     is CreateHabitPayload.CreateBoolHabit -> {
-                        repository.createBooleanHabit(
-                            name = payload.name.trim(),
-                            freqNum = payload.freqNum,
-                            freqDen = payload.freqDen,
-                            customReminderCopy = payload.reminderCopy.trim().ifEmpty { null },
-                        )
+                        if (payload.editingHabitId != null) {
+                            isEdit = true
+                            repository.updateBasicHabit(
+                                habitId = payload.editingHabitId,
+                                name = payload.name.trim(),
+                                freqNum = payload.freqNum,
+                                freqDen = payload.freqDen,
+                                reminderCopy = payload.reminderCopy.trim(),
+                            )
+                        } else {
+                            repository.createBooleanHabit(
+                                name = payload.name.trim(),
+                                freqNum = payload.freqNum,
+                                freqDen = payload.freqDen,
+                                customReminderCopy = payload.reminderCopy.trim().ifEmpty { null },
+                            )
+                        }
                     }
                     is CreateHabitPayload.CreateNumHabit -> {
-                        repository.createNumericalHabit(
-                            name = payload.name.trim(),
-                            unit = payload.unit.trim().ifEmpty { "次" },
-                            targetValue = payload.target,
-                            targetType = payload.direction,
-                            pinHomeCard = payload.pinHomeCard,
-                            quickStep = payload.quickStep,
-                        )
+                        if (payload.editingHabitId != null) {
+                            isEdit = true
+                            repository.updateBasicHabit(
+                                habitId = payload.editingHabitId,
+                                name = payload.name.trim(),
+                                unit = payload.unit.trim().ifEmpty { "次" },
+                                targetValue = payload.target,
+                                targetType = payload.direction,
+                                pinHomeCard = payload.pinHomeCard,
+                                quickStep = payload.quickStep,
+                            )
+                        } else {
+                            repository.createNumericalHabit(
+                                name = payload.name.trim(),
+                                unit = payload.unit.trim().ifEmpty { "次" },
+                                targetValue = payload.target,
+                                targetType = payload.direction,
+                                pinHomeCard = payload.pinHomeCard,
+                                quickStep = payload.quickStep,
+                            )
+                        }
                     }
                     is CreateHabitPayload.SaveWaterWidget -> {
                         repository.saveOrUpdateWaterWidget(
@@ -207,15 +178,17 @@ class HabitsViewModel(
                         )
                     }
                     is CreateHabitPayload.AddMedSlot -> {
-                        val courseEnd = payload.courseDays?.takeIf { it > 0 }?.let { days ->
-                            todayDate.plusDays((days - 1).toLong()).toString()
-                        }
+                        isEdit = payload.editingSlotId != null
+                        val courseEnd = payload.preserveCourseEndDateIso ?: payload.courseDays
+                            ?.takeIf { it > 0 }
+                            ?.let { days -> todayDate.plusDays((days - 1).toLong()).toString() }
                         repository.addOrUpdateMedSlot(
                             hour = payload.hour,
                             minute = payload.minute,
                             sceneTag = payload.sceneTag,
                             items = payload.items.map { it.name to it.amount },
                             courseEndDateIso = courseEnd,
+                            slotId = payload.editingSlotId,
                         )
                     }
                     is CreateHabitPayload.SaveWorkoutLink -> {
@@ -228,7 +201,7 @@ class HabitsViewModel(
                     }
                 }
             }
-            result.onSuccess { onMessage("已保存") }
+            result.onSuccess { onMessage(if (isEdit) "已保存修改" else "已保存") }
                 .onFailure { onMessage(it.message ?: "保存失败") }
         }
     }
@@ -282,6 +255,7 @@ class HabitsViewModel(
         val medCard = snapshot.medWidget?.let { m ->
             MedCardUi(
                 habitId = m.habitId,
+                courseEndDateIso = m.courseEndDateIso,
                 slots = m.slots.map { slot ->
                     MedSlotUi(
                         id = slot.slotId,
@@ -331,11 +305,15 @@ class HabitsViewModel(
                 recommendedTemplateName = h.recommendedTemplateName,
                 freqNum = h.freqNum,
                 freqDen = h.freqDen,
+                reminderCopy = h.reminderCopy,
                 unit = h.unit,
                 targetValue = h.targetValue,
                 targetDirection = h.targetDirection,
                 quickStep = h.quickStep,
                 pinHomeCard = h.pinHomeCard,
+                workoutWeeklyTarget = h.workoutWeeklyTarget,
+                workoutTriggerScope = h.workoutTriggerScope,
+                workoutRotateTemplates = h.workoutRotateTemplates,
             )
         }
 

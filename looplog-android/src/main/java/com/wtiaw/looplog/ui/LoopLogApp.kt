@@ -288,9 +288,6 @@ fun LoopLogApp(
                 onUndoWater = { habitsViewModel.undoWater { err -> err?.let(showMsg) } },
                 onDeleteWaterLog = { id -> habitsViewModel.deleteWaterLog(id) { err -> err?.let(showMsg) } },
                 onToggleMedSlot = { slotId -> habitsViewModel.toggleMedSlot(slotId) { err -> err?.let(showMsg) } },
-                onUpdateMedSlot = { slotId, h, m, tag, items ->
-                    habitsViewModel.updateMedSlot(slotId, h, m, tag, items, showMsg)
-                },
                 onDeleteMedSlot = { slotId -> habitsViewModel.deleteMedSlot(slotId, showMsg) },
                 onBumpNumerical = { id, delta -> habitsViewModel.bumpNumerical(id, delta) { err -> err?.let(showMsg) } },
                 onShiftWindow = { delta -> habitsViewModel.shiftWindow(delta) },
@@ -303,9 +300,6 @@ fun LoopLogApp(
                     }
                 },
                 onCreateOrUpdateHabit = { payload -> habitsViewModel.createOrUpdateHabit(payload, showMsg) },
-                onUpdateBasicHabit = { id, name, fNum, fDen, target, unit, pin, step ->
-                    habitsViewModel.updateBasicHabit(id, name, fNum, fDen, target, unit, pin, step, showMsg)
-                },
                 onDeleteHabit = { id -> habitsViewModel.deleteHabit(id, showMsg) },
                 onShowHint = showMsg,
             )

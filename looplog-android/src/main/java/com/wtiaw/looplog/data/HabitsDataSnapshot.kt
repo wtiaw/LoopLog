@@ -4,6 +4,7 @@ import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
 import com.wtiaw.looplog.workoutcore.bridge.HabitTargetDirection
 import com.wtiaw.looplog.workoutcore.bridge.MedSceneTag
 import com.wtiaw.looplog.workoutcore.bridge.MedSlotItem
+import com.wtiaw.looplog.workoutcore.bridge.WorkoutTriggerScope
 import java.time.LocalDate
 
 enum class HabitCellStatus { DONE, TODAY_TODO, MISSED, REST }
@@ -29,7 +30,11 @@ data class WaterWidgetData(
 
 data class WaterLogItem(val id: String, val amountMl: Int, val actualLoggedAtMs: Long)
 
-data class MedWidgetData(val habitId: Long, val slots: List<MedSlotStatus>)
+data class MedWidgetData(
+    val habitId: Long,
+    val slots: List<MedSlotStatus>,
+    val courseEndDateIso: String? = null,
+)
 
 data class MedSlotStatus(
     val slotId: String,
@@ -65,9 +70,13 @@ data class MatrixHabitData(
     val recommendedTemplateName: String?,
     val freqNum: Int = 1,
     val freqDen: Int = 1,
+    val reminderCopy: String = "",
     val unit: String = "",
     val targetValue: Double = 1.0,
     val targetDirection: HabitTargetDirection = HabitTargetDirection.AT_LEAST,
     val quickStep: Double = 1.0,
     val pinHomeCard: Boolean = false,
+    val workoutWeeklyTarget: Int = 3,
+    val workoutTriggerScope: WorkoutTriggerScope = WorkoutTriggerScope.ANY_WORKOUT,
+    val workoutRotateTemplates: Boolean = true,
 )

@@ -191,6 +191,7 @@ class UHabitsStore(context: Context) {
         name: String,
         freqNum: Int? = null,
         freqDen: Int? = null,
+        question: String? = null,
         unit: String? = null,
         targetValue: Double? = null,
         targetType: NumericalHabitType? = null,
@@ -200,6 +201,9 @@ class UHabitsStore(context: Context) {
             this.name = name.trim()
             if (freqNum != null && freqDen != null && freqNum in 1..freqDen) {
                 this.frequency = Frequency(freqNum, freqDen)
+            }
+            if (question != null) {
+                this.question = question.trim()
             }
             if (this.isNumerical) {
                 if (unit != null && unit.isNotBlank()) this.unit = unit.trim()

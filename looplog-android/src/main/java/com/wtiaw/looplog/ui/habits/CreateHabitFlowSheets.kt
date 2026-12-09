@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -168,7 +169,7 @@ fun CreateHabitTypeSheet(
                 accentColor = colors.med,
                 softColor = colors.medSoft,
                 icon = { PillCapsuleIcon(size = 18.dp, tint = colors.med) },
-                trailingBadgeText = if (hasMedWidget) "已添加 · 编辑" else "添加",
+                trailingBadgeText = if (hasMedWidget) "已添加 · 加时段" else "添加",
                 onClick = { onSelectType(CreateHabitType.MED) },
             )
             if (trainEnabled) {
@@ -189,49 +190,100 @@ fun CreateHabitTypeSheet(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun CreateHabitConfigSheet(
-    type: CreateHabitType,
+fun HabitEditorSheet(
+    request: HabitEditorRequest,
     userWeightKg: Double?,
-    existingWaterCard: WaterCardUi? = null,
     onSave: (CreateHabitPayload) -> Unit,
+    onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val type = request.type
+
+    val isEdit = when (request) {
+        is HabitEditorRequest.Bool -> request.existing != null
+        is HabitEditorRequest.Num -> request.existing != null
+        is HabitEditorRequest.Water -> request.existing != null
+        is HabitEditorRequest.MedSlot -> request.existingSlot != null
+        is HabitEditorRequest.WorkoutLink -> request.existing != null
+    }
 
     val recommendedWaterMl = remember(userWeightKg) {
         BodyMetricCalculator.recommendedDailyWaterMl(userWeightKg)
     }
 
-    // Form state scoped by type
-    var boolName by remember(type) { mutableStateOf("") }
-    var boolFreqIndex by remember(type) { mutableIntStateOf(0) }
-    var boolReminderCopy by remember(type) { mutableStateOf("") }
+    // Unified form state initialized from request (prefilled for edit, defaults for create)
+    val existingBool = (request as? HabitEditorRequest.Bool)?.existing
+    var boolName by remember(request) { mutableStateOf(existingBool?.name.orEmpty()) }
+    var boolFreqIndex by remember(request) {
+        val idx = if (existingBool != null) {
+            BOOL_FREQUENCY_OPTIONS.indexOfFirst {
+                it.freqNum == existingBool.freqNum && it.freqDen == existingBool.freqDen
+            }
+        } else {
+            0
+        }
+        mutableIntStateOf(idx)
+    }
+    var boolReminderCopy by remember(request) { mutableStateOf(existingBool?.reminderCopy.orEmpty()) }
 
-    var numName by remember(type) { mutableStateOf("") }
-    var numUnit by remember(type) { mutableStateOf("次") }
-    var numDirection by remember(type) { mutableStateOf(HabitTargetDirection.AT_LEAST) }
-    var numTargetText by remember(type) { mutableStateOf("30") }
-    var numStepText by remember(type) { mutableStateOf("10") }
-    var numPinHome by remember(type) { mutableStateOf(true) }
+    val existingNum = (request as? HabitEditorRequest.Num)?.existing
+    var numName by remember(request) { mutableStateOf(existingNum?.name.orEmpty()) }
+    var numUnit by remember(request) { mutableStateOf(existingNum?.unit?.ifBlank { "次" } ?: "次") }
+    var numDirection by remember(request) {
+        mutableStateOf(existingNum?.targetDirection ?: HabitTargetDirection.AT_LEAST)
+    }
+    var numTargetText by remember(request) {
+        mutableStateOf(existingNum?.let { formatHabitNumber(it.targetValue) } ?: "30")
+    }
+    var numStepText by remember(request) {
+        mutableStateOf(existingNum?.let { formatHabitNumber(it.quickStep) } ?: "10")
+    }
+    var numPinHome by remember(request) { mutableStateOf(existingNum?.pinHomeCard ?: true) }
 
-    val initialWaterTarget = existingWaterCard?.targetMl ?: recommendedWaterMl
-    val initialSteps = existingWaterCard?.steps?.takeIf { it.size >= 3 } ?: listOf(200, 300, 500)
-    var waterTargetText by remember(type, existingWaterCard) { mutableStateOf(initialWaterTarget.toString()) }
-    var waterStep0Text by remember(type, existingWaterCard) { mutableStateOf(initialSteps[0].toString()) }
-    var waterStep1Text by remember(type, existingWaterCard) { mutableStateOf(initialSteps[1].toString()) }
-    var waterStep2Text by remember(type, existingWaterCard) { mutableStateOf(initialSteps[2].toString()) }
+    val existingWater = (request as? HabitEditorRequest.Water)?.existing
+    val initialWaterTarget = existingWater?.targetMl ?: recommendedWaterMl
+    val initialSteps = existingWater?.steps?.takeIf { it.size >= 3 } ?: listOf(200, 300, 500)
+    var waterTargetText by remember(request) { mutableStateOf(initialWaterTarget.toString()) }
+    var waterStep0Text by remember(request) { mutableStateOf(initialSteps[0].toString()) }
+    var waterStep1Text by remember(request) { mutableStateOf(initialSteps[1].toString()) }
+    var waterStep2Text by remember(request) { mutableStateOf(initialSteps[2].toString()) }
 
-    var medSceneTag by remember(type) { mutableStateOf(MedSceneTag.AFTER_MEAL) }
-    var medHourText by remember(type) { mutableStateOf("21") }
-    var medMinuteText by remember(type) { mutableStateOf("30") }
-    var medDraftItems by remember(type) { mutableStateOf(listOf(MedItemInput())) }
-    var medCourseDays by remember(type) { mutableStateOf<Int?>(null) }
+    val medRequest = request as? HabitEditorRequest.MedSlot
+    val existingSlot = medRequest?.existingSlot
+    val existingCourseEndDateIso = medRequest?.existingCourseEndDateIso
+    var medSceneTag by remember(request) { mutableStateOf(existingSlot?.sceneTag ?: MedSceneTag.AFTER_MEAL) }
+    var medHourText by remember(request) {
+        mutableStateOf(existingSlot?.hour?.toString()?.padStart(2, '0') ?: "21")
+    }
+    var medMinuteText by remember(request) {
+        mutableStateOf(existingSlot?.minute?.toString()?.padStart(2, '0') ?: "30")
+    }
+    var medDraftItems by remember(request) {
+        val initial = existingSlot?.items?.takeIf { it.isNotEmpty() }
+            ?: existingSlot?.itemsSummary?.takeIf { it.isNotBlank() }?.let { listOf(MedItemInput(it, "")) }
+            ?: listOf(MedItemInput())
+        mutableStateOf(initial)
+    }
+    // null = 长期每日, >0 = N天疗程, -1 = 保持当前疗程截止日期
+    var medCourseSelection by remember(request) {
+        mutableStateOf<Int?>(if (existingCourseEndDateIso != null) -1 else null)
+    }
 
-    var workoutWeeklyTarget by remember(type) { mutableIntStateOf(3) }
-    var workoutScope by remember(type) { mutableStateOf(WorkoutTriggerScope.ANY_WORKOUT) }
-    var workoutRotate by remember(type) { mutableStateOf(true) }
+    val existingWorkout = (request as? HabitEditorRequest.WorkoutLink)?.existing
+    var workoutWeeklyTarget by remember(request) {
+        mutableIntStateOf((existingWorkout?.workoutWeeklyTarget ?: 3).coerceIn(2, 5))
+    }
+    var workoutScope by remember(request) {
+        mutableStateOf(existingWorkout?.workoutTriggerScope ?: WorkoutTriggerScope.ANY_WORKOUT)
+    }
+    var workoutRotate by remember(request) {
+        mutableStateOf(existingWorkout?.workoutRotateTemplates ?: true)
+    }
+
+    var confirmDelete by remember(request) { mutableStateOf(false) }
 
     val parsedNumTarget = numTargetText.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0
     val parsedNumStep = numStepText.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0
@@ -241,8 +293,8 @@ fun CreateHabitConfigSheet(
         waterStep1Text.toIntOrNull()?.takeIf { it > 0 } ?: 0,
         waterStep2Text.toIntOrNull()?.takeIf { it > 0 } ?: 0,
     )
-    val parsedMedHour = (medHourText.toIntOrNull() ?: 21).coerceIn(0, 23)
-    val parsedMedMinute = (medMinuteText.toIntOrNull() ?: 30).coerceIn(0, 59)
+    val parsedMedHour = (medHourText.toIntOrNull() ?: (existingSlot?.hour ?: 21)).coerceIn(0, 23)
+    val parsedMedMinute = (medMinuteText.toIntOrNull() ?: (existingSlot?.minute ?: 30)).coerceIn(0, 59)
 
     val validMedItems = medDraftItems.filter { it.name.isNotBlank() }
     val medPreviewSummary = validMedItems.joinToString(" + ") { item ->
@@ -258,18 +310,30 @@ fun CreateHabitConfigSheet(
     }
 
     val title = when (type) {
-        CreateHabitType.BOOL -> "配置是非打卡"
-        CreateHabitType.NUM -> "配置数值目标"
-        CreateHabitType.WATER -> "配置每日喝水"
-        CreateHabitType.MED -> "配置定时用药 / 补剂"
-        CreateHabitType.WORKOUT_LINK -> "配置训记联动"
+        CreateHabitType.BOOL -> if (isEdit) "编辑是非打卡" else "新建是非打卡"
+        CreateHabitType.NUM -> if (isEdit) "编辑数值目标" else "新建数值目标"
+        CreateHabitType.WATER -> if (isEdit) "编辑每日喝水" else "配置每日喝水"
+        CreateHabitType.MED -> if (isEdit) "编辑用药时段" else "添加用药时段"
+        CreateHabitType.WORKOUT_LINK -> if (isEdit) "编辑训记联动" else "配置训记联动"
+    }
+
+    val deleteLabel = when (type) {
+        CreateHabitType.BOOL, CreateHabitType.NUM -> "删除此习惯"
+        CreateHabitType.WATER -> "移除每日喝水"
+        CreateHabitType.MED -> "删除此时段"
+        CreateHabitType.WORKOUT_LINK -> "移除训记联动"
     }
 
     val saveAccent = when (type) {
         CreateHabitType.WATER -> colors.water
+        CreateHabitType.MED -> colors.med
         CreateHabitType.WORKOUT_LINK -> colors.workout
         else -> colors.habit
     }
+
+    val boolPreviewFreqLabel = BOOL_FREQUENCY_OPTIONS.getOrNull(boolFreqIndex)?.label
+        ?: existingBool?.meta?.ifBlank { "自定义频率" }
+        ?: "每天"
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -303,7 +367,7 @@ fun CreateHabitConfigSheet(
                 )
             }
 
-            // Live Mini-Card Preview Stage
+            // Live Mini-Card Preview Stage (shared by both Create & Edit)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -315,7 +379,7 @@ fun CreateHabitConfigSheet(
                 when (type) {
                     CreateHabitType.BOOL -> BoolPreviewCard(
                         name = boolName.ifBlank { "新习惯" },
-                        freqLabel = BOOL_FREQUENCY_OPTIONS[boolFreqIndex].label,
+                        freqLabel = boolPreviewFreqLabel,
                     )
                     CreateHabitType.NUM -> NumPreviewCard(
                         name = numName.ifBlank { "数值目标" },
@@ -578,12 +642,20 @@ fun CreateHabitConfigSheet(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
+                            if (existingCourseEndDateIso != null) {
+                                SelectableChip(
+                                    text = "保持当前 (至 $existingCourseEndDateIso)",
+                                    selected = medCourseSelection == -1,
+                                    activeColor = colors.habit,
+                                    onClick = { medCourseSelection = -1 },
+                                )
+                            }
                             MED_COURSE_OPTIONS.forEach { opt ->
                                 SelectableChip(
                                     text = opt.label,
-                                    selected = medCourseDays == opt.days,
+                                    selected = medCourseSelection == opt.days,
                                     activeColor = colors.habit,
-                                    onClick = { medCourseDays = opt.days },
+                                    onClick = { medCourseSelection = opt.days },
                                 )
                             }
                         }
@@ -632,17 +704,20 @@ fun CreateHabitConfigSheet(
 
             Spacer(modifier = Modifier.height(2.dp))
             LoopLogPillButton(
-                text = "保存",
+                text = if (isEdit) "保存修改" else "保存",
                 enabled = canSave,
                 onClick = {
                     val payload = when (type) {
                         CreateHabitType.BOOL -> {
-                            val freq = BOOL_FREQUENCY_OPTIONS[boolFreqIndex]
+                            val freq = BOOL_FREQUENCY_OPTIONS.getOrNull(boolFreqIndex)
+                            val fNum = freq?.freqNum ?: (existingBool?.freqNum ?: 1)
+                            val fDen = freq?.freqDen ?: (existingBool?.freqDen ?: 1)
                             CreateHabitPayload.CreateBoolHabit(
                                 name = boolName.trim(),
-                                freqNum = freq.freqNum,
-                                freqDen = freq.freqDen,
+                                freqNum = fNum,
+                                freqDen = fDen,
                                 reminderCopy = boolReminderCopy.trim(),
+                                editingHabitId = existingBool?.habitId,
                             )
                         }
                         CreateHabitType.NUM -> CreateHabitPayload.CreateNumHabit(
@@ -652,6 +727,7 @@ fun CreateHabitConfigSheet(
                             target = parsedNumTarget,
                             quickStep = parsedNumStep,
                             pinHomeCard = numPinHome,
+                            editingHabitId = existingNum?.habitId,
                         )
                         CreateHabitType.WATER -> CreateHabitPayload.SaveWaterWidget(
                             targetMl = parsedWaterTarget,
@@ -662,7 +738,9 @@ fun CreateHabitConfigSheet(
                             minute = parsedMedMinute,
                             sceneTag = medSceneTag,
                             items = validMedItems,
-                            courseDays = medCourseDays,
+                            courseDays = if (medCourseSelection == -1) null else medCourseSelection,
+                            editingSlotId = existingSlot?.id,
+                            preserveCourseEndDateIso = if (medCourseSelection == -1) existingCourseEndDateIso else null,
                         )
                         CreateHabitType.WORKOUT_LINK -> CreateHabitPayload.SaveWorkoutLink(
                             weeklyTarget = workoutWeeklyTarget,
@@ -676,6 +754,26 @@ fun CreateHabitConfigSheet(
                 accentColor = saveAccent,
                 contentPadding = PaddingValues(vertical = 11.dp),
             )
+            if (isEdit && onDelete != null) {
+                HorizontalDivider(color = colors.borderSubtle)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(if (confirmDelete) colors.danger.copy(alpha = 0.12f) else colors.surface)
+                        .clickable(role = Role.Button) {
+                            if (confirmDelete) onDelete() else confirmDelete = true
+                        }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (confirmDelete) "再次点击确认$deleteLabel" else deleteLabel,
+                        style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.danger,
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
