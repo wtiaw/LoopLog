@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="980" viewBox="0 0 960 980">
+  <defs>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#4A3A2A" flood-opacity="0.07"/>
+    </filter>
+    <filter id="darkShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#000000" flood-opacity="0.32"/>
+    </filter>
+    <filter id="phoneShadow" x="-8%" y="-5%" width="116%" height="112%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="clipLeftPhone"><rect x="60" y="96" width="390" height="844" rx="40"/></clipPath>
+    <clipPath id="clipRightPhone"><rect x="510" y="96" width="390" height="844" rx="40"/></clipPath>
+  </defs>
+
+  <rect id="Canvas_Background" width="960" height="980" fill="#231F1C"/>
+
+  <g id="Board_Header">
+    <text x="60" y="44" fill="#F6F0E8" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">01 / 习惯页（Habits Tab）— v2.0 浅色 / 深色画板</text>
+    <text x="60" y="68" fill="#B3A69B" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">上半区：瘦身两行喝水卡 + 无左圆定时用药卡 · 下半区：共享 5 日标尺严格对齐矩阵（4 种状态格）</text>
+  </g>
+
+  <!-- ==================== LEFT: WARM LIGHT ==================== -->
+  <g id="Frame_WarmLight_Habits" filter="url(#phoneShadow)">
+    <rect x="60" y="96" width="390" height="844" rx="40" fill="#FBF8F3"/>
+    <g clip-path="url(#clipLeftPhone)">
+      <!-- Authentic Status Bar (No date here) -->
+      <g id="Light_StatusBar">
+        <text x="86" y="124" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">09:41</text>
+        <rect x="386" y="114" width="22" height="10" rx="2.5" fill="none" stroke="#2F2925" stroke-width="1.4"/>
+        <rect x="388.5" y="116.5" width="14" height="5" rx="1" fill="#2F2925"/>
+        <rect x="409.5" y="116.5" width="2" height="5" rx="1" fill="#2F2925"/>
+      </g>
+
+      <!-- Page Header (Date cleanly below status bar) -->
+      <g id="Light_Header">
+        <text x="82" y="168" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="25" font-weight="800">习惯</text>
+        <text x="142" y="167" fill="#7A7068" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700">12月9日 · 周三</text>
+        <rect x="356" y="142" width="74" height="34" rx="17" fill="#5B9A8B"/>
+        <text x="393" y="164" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, sans-serif" font-size="12.5" font-weight="800">+ 新建</text>
+      </g>
+
+      <!-- Upper Zone 1: Slim 2-Row Water Card -->
+      <g id="Light_Water_Slim" filter="url(#softShadow)">
+        <rect x="78" y="190" width="354" height="98" rx="22" fill="#FFFFFF"/>
+        <rect x="92" y="204" width="32" height="32" rx="11" fill="#E6F1FA"/>
+        <path d="M108 212 C108 212 103 218 103 221.5 A5 5 0 0 0 113 221.5 C113 218 108 212 108 212 Z" fill="none" stroke="#5A96C8" stroke-width="2" stroke-linejoin="round"/>
+        <text x="134" y="218" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="14" font-weight="800">每日喝水</text>
+        <text x="416" y="218" text-anchor="end" fill="#5A96C8" font-family="Nunito, sans-serif" font-size="12.5" font-weight="800">1450 / 2000 ml ›</text>
+        <rect x="134" y="226" width="282" height="10" rx="5" fill="#E6F1FA"/>
+        <rect x="134" y="226" width="204" height="10" rx="5" fill="#5A96C8"/>
+        <!-- Row 2 Quick Buttons -->
+        <rect x="92" y="248" width="90" height="28" rx="14" fill="#E6F1FA"/>
+        <text x="137" y="266" text-anchor="middle" fill="#3C76A8" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800">+200</text>
+        <rect x="188" y="248" width="92" height="28" rx="14" fill="#5A96C8"/>
+        <text x="234" y="266" text-anchor="middle" fill="#FFFFFF" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800">+300 ml</text>
+        <rect x="286" y="248" width="88" height="28" rx="14" fill="#F4EFE6"/>
+        <text x="330" y="266" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800">+500</text>
+        <rect x="380" y="248" width="36" height="28" rx="14" fill="#F4EFE6"/>
+        <text x="398" y="266" text-anchor="middle" fill="#7A7068" font-family="sans-serif" font-size="13" font-weight="800">↺</text>
+      </g>
+
+      <!-- Upper Zone 2: Slim Med Card (No left circles, single right action) -->
+      <g id="Light_Med_Slim" filter="url(#softShadow)">
+        <rect x="78" y="300" width="354" height="162" rx="22" fill="#FFFFFF"/>
+        <rect x="92" y="313" width="30" height="30" rx="10" fill="#F9F0DD"/>
+        <rect x="100" y="322" width="14" height="12" rx="6" fill="none" stroke="#D99B4E" stroke-width="2"/>
+        <line x1="107" y1="322" x2="107" y2="334" stroke="#D99B4E" stroke-width="1.8"/>
+        <text x="132" y="333" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="14" font-weight="800">定时用药</text>
+        <rect x="372" y="317" width="46" height="22" rx="11" fill="#F9F0DD"/>
+        <text x="395" y="332" text-anchor="middle" fill="#B77E32" font-family="Nunito, sans-serif" font-size="11" font-weight="800">1 / 3</text>
+
+        <!-- Slot 1 Done: plan left, actual time right -->
+        <rect x="92" y="352" width="326" height="30" rx="13" fill="#E5F2EE"/>
+        <text x="104" y="371" fill="#2F2925" font-family="Nunito, PingFang SC, sans-serif" font-size="11.5" font-weight="800">07:30  饭前  护胃药 2粒</text>
+        <text x="406" y="371" text-anchor="end" fill="#467C6F" font-family="Nunito, sans-serif" font-size="11" font-weight="800">✓ 07:34</text>
+
+        <!-- Slot 2 Due -->
+        <rect x="92" y="388" width="326" height="30" rx="13" fill="#FCECE5"/>
+        <text x="104" y="407" fill="#2F2925" font-family="Nunito, PingFang SC, sans-serif" font-size="11.5" font-weight="800">12:30  饭后  维D3 2粒</text>
+        <rect x="362" y="393" width="48" height="20" rx="10" fill="#E8835C"/>
+        <text x="386" y="407" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, sans-serif" font-size="10" font-weight="800">服药</text>
+
+        <!-- Slot 3 Merged multi-med -->
+        <rect x="92" y="424" width="326" height="28" rx="13" fill="#F4EFE6"/>
+        <text x="104" y="442" fill="#7A7068" font-family="Nunito, PingFang SC, sans-serif" font-size="11" font-weight="700">19:00  饭后  鱼油 2粒 + 镁 1片</text>
+        <rect x="362" y="428" width="48" height="20" rx="10" fill="#FFFFFF"/>
+        <text x="386" y="442" text-anchor="middle" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="10" font-weight="800">服药</text>
+      </g>
+
+      <!-- Lower Zone: Loop 5-Day Aligned Matrix -->
+      <g id="Light_LoopMatrix" filter="url(#softShadow)">
+        <rect x="78" y="476" width="354" height="328" rx="22" fill="#FFFFFF"/>
+        <!-- Shared 5-Day Date Ruler -->
+        <circle cx="102" cy="500" r="10" fill="#F4EFE6"/><text x="102" y="504" text-anchor="middle" fill="#7A7068" font-size="11" font-weight="800">‹</text>
+        <circle cx="128" cy="500" r="10" fill="#F4EFE6" opacity="0.5"/><text x="128" y="504" text-anchor="middle" fill="#A69B92" font-size="11" font-weight="800">›</text>
+        <text x="249" y="504" text-anchor="middle" fill="#A69B92" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/5</text>
+        <text x="285" y="504" text-anchor="middle" fill="#A69B92" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/6</text>
+        <text x="321" y="504" text-anchor="middle" fill="#A69B92" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/7</text>
+        <text x="357" y="504" text-anchor="middle" fill="#A69B92" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/8</text>
+        <text x="393" y="504" text-anchor="middle" fill="#5B9A8B" font-family="PingFang SC, sans-serif" font-size="10.5" font-weight="800">今</text>
+        <line x1="92" y1="516" x2="418" y2="516" stroke="#EAE2D7" stroke-width="1"/>
+
+        <!-- Row 1: Workout Linked (rest, rest, done, rest, today_todo) + Compact Quick Train Strip -->
+        <rect x="92" y="530" width="30" height="30" rx="10" fill="#FCECE5"/>
+        <path d="M101 545 H113 M103 541 V549 M111 541 V549" stroke="#E8835C" stroke-width="2.2" stroke-linecap="round"/>
+        <text x="130" y="542" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="13.5" font-weight="800">力量训练</text>
+        <text x="130" y="558" fill="#7A7068" font-family="PingFang SC, sans-serif" font-size="10.5">每周 3 次</text>
+        <rect x="234" y="530" width="30" height="30" rx="10" fill="#F8F4ED"/><text x="249" y="549" text-anchor="middle" fill="#A69B92" font-size="12" font-weight="800">−</text>
+        <rect x="270" y="530" width="30" height="30" rx="10" fill="#F8F4ED"/><text x="285" y="549" text-anchor="middle" fill="#A69B92" font-size="12" font-weight="800">−</text>
+        <rect x="306" y="530" width="30" height="30" rx="10" fill="#E8835C"/><path d="M315 545 L319 549 L327 541" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="342" y="530" width="30" height="30" rx="10" fill="#F8F4ED"/><text x="357" y="549" text-anchor="middle" fill="#A69B92" font-size="12" font-weight="800">−</text>
+        <rect x="378" y="530" width="30" height="30" rx="10" fill="#FCECE5" stroke="#E8835C" stroke-width="1.5" stroke-dasharray="4 3"/><text x="393" y="549" text-anchor="middle" fill="#E8835C" font-size="12" font-weight="800">+</text>
+
+        <!-- Compact Quick Train Strip (only when today not trained) -->
+        <rect x="92" y="570" width="326" height="30" rx="12" fill="#FCECE5"/>
+        <text x="104" y="589" fill="#D96E45" font-family="PingFang SC, sans-serif" font-size="11" font-weight="800">推荐 · 推日 · 胸 / 肩 / 三头</text>
+        <rect x="342" y="574" width="68" height="22" rx="11" fill="#E8835C"/>
+        <text x="376" y="589" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, sans-serif" font-size="10.5" font-weight="800">▶ 去开练</text>
+        <line x1="92" y1="612" x2="418" y2="612" stroke="#EAE2D7" stroke-width="1"/>
+
+        <!-- Row 2: Reading (all done) -->
+        <rect x="92" y="626" width="30" height="30" rx="10" fill="#E5F2EE"/>
+        <circle cx="107" cy="641" r="7" fill="none" stroke="#5B9A8B" stroke-width="2"/>
+        <text x="130" y="638" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="13.5" font-weight="800">睡前阅读</text>
+        <text x="130" y="654" fill="#7A7068" font-family="PingFang SC, sans-serif" font-size="10.5">每天 · 连续 8 天</text>
+        <rect x="234" y="626" width="30" height="30" rx="10" fill="#5B9A8B"/>
+        <rect x="270" y="626" width="30" height="30" rx="10" fill="#5B9A8B"/>
+        <rect x="306" y="626" width="30" height="30" rx="10" fill="#5B9A8B"/>
+        <rect x="342" y="626" width="30" height="30" rx="10" fill="#5B9A8B"/>
+        <rect x="378" y="626" width="30" height="30" rx="10" fill="#5B9A8B"/><path d="M387 641 L391 645 L399 637" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="92" y1="670" x2="418" y2="670" stroke="#EAE2D7" stroke-width="1"/>
+
+        <!-- Row 3: Limit Sugar (includes missed cell) -->
+        <rect x="92" y="684" width="30" height="30" rx="10" fill="#F9F0DD"/>
+        <circle cx="107" cy="699" r="7" fill="none" stroke="#D99B4E" stroke-width="2"/>
+        <text x="130" y="696" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="13.5" font-weight="800">控糖不超过 1 杯</text>
+        <text x="130" y="712" fill="#7A7068" font-family="PingFang SC, sans-serif" font-size="10.5">不超过 1 杯 · 今日 0</text>
+        <rect x="234" y="684" width="30" height="30" rx="10" fill="#D99B4E"/>
+        <rect x="270" y="684" width="30" height="30" rx="10" fill="#D99B4E"/>
+        <rect x="306" y="684" width="30" height="30" rx="10" fill="#F4EFE6"/>
+        <rect x="342" y="684" width="30" height="30" rx="10" fill="#D99B4E"/>
+        <rect x="378" y="684" width="30" height="30" rx="10" fill="#F9F0DD" stroke="#D99B4E" stroke-width="1.5" stroke-dasharray="4 3"/><text x="393" y="703" text-anchor="middle" fill="#D99B4E" font-size="12" font-weight="800">+</text>
+
+        <!-- Micro Legend (for Figma reviewers only, subtle inside bottom of matrix) -->
+        <text x="255" y="788" text-anchor="middle" fill="#A69B92" font-family="PingFang SC, sans-serif" font-size="10">单击「今」打卡 · 长按过去日期补卡</text>
+      </g>
+
+      <!-- Bottom Nav 4-Tab: 习惯 · 训记 · 身体 · 轨迹 -->
+      <g id="Light_BottomNav" filter="url(#softShadow)">
+        <rect x="80" y="846" width="350" height="64" rx="32" fill="#FFFFFF"/>
+        <rect x="88" y="854" width="84" height="48" rx="24" fill="#E5F2EE"/>
+        <text x="130" y="883" text-anchor="middle" fill="#3E7568" font-family="PingFang SC, sans-serif" font-size="12" font-weight="800">习惯</text>
+        <text x="214" y="883" text-anchor="middle" fill="#8C8076" font-family="PingFang SC, sans-serif" font-size="12" font-weight="600">训记</text>
+        <text x="298" y="883" text-anchor="middle" fill="#8C8076" font-family="PingFang SC, sans-serif" font-size="12" font-weight="600">身体</text>
+        <text x="382" y="883" text-anchor="middle" fill="#8C8076" font-family="PingFang SC, sans-serif" font-size="12" font-weight="600">轨迹</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT: WARM DARK ==================== -->
+  <g id="Frame_WarmDark_Habits" filter="url(#phoneShadow)">
+    <rect x="510" y="96" width="390" height="844" rx="40" fill="#1C1815"/>
+    <g clip-path="url(#clipRightPhone)">
+      <g id="Dark_StatusBar">
+        <text x="536" y="124" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">09:41</text>
+        <rect x="836" y="114" width="22" height="10" rx="2.5" fill="none" stroke="#F6F0E8" stroke-width="1.4"/>
+        <rect x="838.5" y="116.5" width="14" height="5" rx="1" fill="#F6F0E8"/>
+        <rect x="859.5" y="116.5" width="2" height="5" rx="1" fill="#F6F0E8"/>
+      </g>
+
+      <g id="Dark_Header">
+        <text x="532" y="168" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="25" font-weight="800">习惯</text>
+        <text x="592" y="167" fill="#B3A69B" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700">12月9日 · 周三</text>
+        <rect x="806" y="142" width="74" height="34" rx="17" fill="#7AC4B2"/>
+        <text x="843" y="164" text-anchor="middle" fill="#1C1815" font-family="PingFang SC, sans-serif" font-size="12.5" font-weight="800">+ 新建</text>
+      </g>
+
+      <g id="Dark_Water_Slim" filter="url(#darkShadow)">
+        <rect x="528" y="190" width="354" height="98" rx="22" fill="#27221E"/>
+        <rect x="542" y="204" width="32" height="32" rx="11" fill="#22303D"/>
+        <path d="M558 212 C558 212 553 218 553 221.5 A5 5 0 0 0 563 221.5 C563 218 558 212 558 212 Z" fill="none" stroke="#7DB4E3" stroke-width="2" stroke-linejoin="round"/>
+        <text x="584" y="218" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="14" font-weight="800">每日喝水</text>
+        <text x="866" y="218" text-anchor="end" fill="#7DB4E3" font-family="Nunito, sans-serif" font-size="12.5" font-weight="800">1450 / 2000 ml ›</text>
+        <rect x="584" y="226" width="282" height="10" rx="5" fill="#22303D"/>
+        <rect x="584" y="226" width="204" height="10" rx="5" fill="#7DB4E3"/>
+        <rect x="542" y="248" width="90" height="28" rx="14" fill="#22303D"/>
+        <text x="587" y="266" text-anchor="middle" fill="#7DB4E3" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800">+200</text>
+        <rect x="638" y="248" width="92" height="28" rx="14" fill="#7DB4E3"/>
+        <text x="684" y="266" text-anchor="middle" fill="#1C1815" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800">+300 ml</text>
+        <rect x="736" y="248" width="88" height="28" rx="14" fill="#332C27"/>
+        <text x="780" y="266" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="11.5" font-weight="800">+500</text>
+        <rect x="830" y="248" width="36" height="28" rx="14" fill="#332C27"/>
+        <text x="848" y="266" text-anchor="middle" fill="#B3A69B" font-family="sans-serif" font-size="13" font-weight="800">↺</text>
+      </g>
+
+      <g id="Dark_Med_Slim" filter="url(#darkShadow)">
+        <rect x="528" y="300" width="354" height="162" rx="22" fill="#27221E"/>
+        <rect x="542" y="313" width="30" height="30" rx="10" fill="#3B3123"/>
+        <rect x="550" y="322" width="14" height="12" rx="6" fill="none" stroke="#E8B772" stroke-width="2"/>
+        <line x1="557" y1="322" x2="557" y2="334" stroke="#E8B772" stroke-width="1.8"/>
+        <text x="582" y="333" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="14" font-weight="800">定时用药</text>
+        <rect x="822" y="317" width="46" height="22" rx="11" fill="#3B3123"/>
+        <text x="845" y="332" text-anchor="middle" fill="#E8B772" font-family="Nunito, sans-serif" font-size="11" font-weight="800">1 / 3</text>
+
+        <rect x="542" y="352" width="326" height="30" rx="13" fill="#223631"/>
+        <text x="554" y="371" fill="#F6F0E8" font-family="Nunito, PingFang SC, sans-serif" font-size="11.5" font-weight="800">07:30  饭前  护胃药 2粒</text>
+        <text x="856" y="371" text-anchor="end" fill="#7AC4B2" font-family="Nunito, sans-serif" font-size="11" font-weight="800">✓ 07:34</text>
+
+        <rect x="542" y="388" width="326" height="30" rx="13" fill="#3D2921"/>
+        <text x="554" y="407" fill="#F6F0E8" font-family="Nunito, PingFang SC, sans-serif" font-size="11.5" font-weight="800">12:30  饭后  维D3 2粒</text>
+        <rect x="812" y="393" width="48" height="20" rx="10" fill="#F29D7A"/>
+        <text x="836" y="407" text-anchor="middle" fill="#1C1815" font-family="PingFang SC, sans-serif" font-size="10" font-weight="800">服药</text>
+
+        <rect x="542" y="424" width="326" height="28" rx="13" fill="#332C27"/>
+        <text x="554" y="442" fill="#B3A69B" font-family="Nunito, PingFang SC, sans-serif" font-size="11" font-weight="700">19:00  饭后  鱼油 2粒 + 镁 1片</text>
+        <rect x="812" y="428" width="48" height="20" rx="10" fill="#27221E"/>
+        <text x="836" y="442" text-anchor="middle" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="10" font-weight="800">服药</text>
+      </g>
+
+      <g id="Dark_LoopMatrix" filter="url(#darkShadow)">
+        <rect x="528" y="476" width="354" height="328" rx="22" fill="#27221E"/>
+        <circle cx="552" cy="500" r="10" fill="#332C27"/><text x="552" y="504" text-anchor="middle" fill="#B3A69B" font-size="11" font-weight="800">‹</text>
+        <circle cx="578" cy="500" r="10" fill="#332C27" opacity="0.5"/><text x="578" y="504" text-anchor="middle" fill="#7D7269" font-size="11" font-weight="800">›</text>
+        <text x="699" y="504" text-anchor="middle" fill="#7D7269" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/5</text>
+        <text x="735" y="504" text-anchor="middle" fill="#7D7269" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/6</text>
+        <text x="771" y="504" text-anchor="middle" fill="#7D7269" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/7</text>
+        <text x="807" y="504" text-anchor="middle" fill="#7D7269" font-family="Nunito, sans-serif" font-size="10" font-weight="700">12/8</text>
+        <text x="843" y="504" text-anchor="middle" fill="#7AC4B2" font-family="PingFang SC, sans-serif" font-size="10.5" font-weight="800">今</text>
+        <line x1="542" y1="516" x2="868" y2="516" stroke="#3A332D" stroke-width="1"/>
+
+        <rect x="542" y="530" width="30" height="30" rx="10" fill="#3D2921"/>
+        <path d="M551 545 H563 M553 541 V549 M561 541 V549" stroke="#F29D7A" stroke-width="2.2" stroke-linecap="round"/>
+        <text x="580" y="542" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="13.5" font-weight="800">力量训练</text>
+        <text x="580" y="558" fill="#B3A69B" font-family="PingFang SC, sans-serif" font-size="10.5">每周 3 次</text>
+        <rect x="684" y="530" width="30" height="30" rx="10" fill="#2D2722"/><text x="699" y="549" text-anchor="middle" fill="#7D7269" font-size="12" font-weight="800">−</text>
+        <rect x="720" y="530" width="30" height="30" rx="10" fill="#2D2722"/><text x="735" y="549" text-anchor="middle" fill="#7D7269" font-size="12" font-weight="800">−</text>
+        <rect x="756" y="530" width="30" height="30" rx="10" fill="#F29D7A"/><path d="M765 545 L769 549 L777 541" fill="none" stroke="#1C1815" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="792" y="530" width="30" height="30" rx="10" fill="#2D2722"/><text x="807" y="549" text-anchor="middle" fill="#7D7269" font-size="12" font-weight="800">−</text>
+        <rect x="828" y="530" width="30" height="30" rx="10" fill="#3D2921" stroke="#F29D7A" stroke-width="1.5" stroke-dasharray="4 3"/><text x="843" y="549" text-anchor="middle" fill="#F29D7A" font-size="12" font-weight="800">+</text>
+
+        <rect x="542" y="570" width="326" height="30" rx="12" fill="#3D2921"/>
+        <text x="554" y="589" fill="#F29D7A" font-family="PingFang SC, sans-serif" font-size="11" font-weight="800">推荐 · 推日 · 胸 / 肩 / 三头</text>
+        <rect x="792" y="574" width="68" height="22" rx="11" fill="#F29D7A"/>
+        <text x="826" y="589" text-anchor="middle" fill="#1C1815" font-family="PingFang SC, sans-serif" font-size="10.5" font-weight="800">▶ 去开练</text>
+        <line x1="542" y1="612" x2="868" y2="612" stroke="#3A332D" stroke-width="1"/>
+
+        <rect x="542" y="626" width="30" height="30" rx="10" fill="#223631"/>
+        <circle cx="557" cy="641" r="7" fill="none" stroke="#7AC4B2" stroke-width="2"/>
+        <text x="580" y="638" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="13.5" font-weight="800">睡前阅读</text>
+        <text x="580" y="654" fill="#B3A69B" font-family="PingFang SC, sans-serif" font-size="10.5">每天 · 连续 8 天</text>
+        <rect x="684" y="626" width="30" height="30" rx="10" fill="#7AC4B2"/>
+        <rect x="720" y="626" width="30" height="30" rx="10" fill="#7AC4B2"/>
+        <rect x="756" y="626" width="30" height="30" rx="10" fill="#7AC4B2"/>
+        <rect x="792" y="626" width="30" height="30" rx="10" fill="#7AC4B2"/>
+        <rect x="828" y="626" width="30" height="30" rx="10" fill="#7AC4B2"/><path d="M837 641 L841 645 L849 637" fill="none" stroke="#1C1815" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+
+      <g id="Dark_BottomNav" filter="url(#darkShadow)">
+        <rect x="530" y="846" width="350" height="64" rx="32" fill="#27221E"/>
+        <rect x="538" y="854" width="84" height="48" rx="24" fill="#223631"/>
+        <text x="580" y="883" text-anchor="middle" fill="#7AC4B2" font-family="PingFang SC, sans-serif" font-size="12" font-weight="800">习惯</text>
+        <text x="664" y="883" text-anchor="middle" fill="#B3A69B" font-family="PingFang SC, sans-serif" font-size="12" font-weight="600">训记</text>
+        <text x="748" y="883" text-anchor="middle" fill="#B3A69B" font-family="PingFang SC, sans-serif" font-size="12" font-weight="600">身体</text>
+        <text x="832" y="883" text-anchor="middle" fill="#B3A69B" font-family="PingFang SC, sans-serif" font-size="12" font-weight="600">轨迹</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="980" viewBox="0 0 960 980">
+  <defs>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#4A3A2A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="phoneShadow" x="-8%" y="-5%" width="116%" height="112%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="clipLeftPhone"><rect x="60" y="96" width="390" height="844" rx="40"/></clipPath>
+    <clipPath id="clipRightPhone"><rect x="510" y="96" width="390" height="844" rx="40"/></clipPath>
+  </defs>
+
+  <rect id="Canvas_Background" width="960" height="980" fill="#231F1C"/>
+
+  <g id="Board_Header">
+    <text x="60" y="44" fill="#F6F0E8" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">06 / 「+ 新建」两步流 — 底部抽屉选型 → 实时预览配置页</text>
+    <text x="60" y="68" fill="#B3A69B" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">左：基础习惯（无限）与专属组件（单例按需拼装）选型抽屉 · 右：顶部带实时迷你卡片预览的精简配置页</text>
+  </g>
+
+  <!-- ==================== LEFT: STEP 1 TYPE SELECTOR SHEET ==================== -->
+  <g id="Frame_Step1_TypeSelector" filter="url(#phoneShadow)">
+    <rect x="60" y="96" width="390" height="844" rx="40" fill="#FBF8F3"/>
+    <g clip-path="url(#clipLeftPhone)">
+      <!-- Dimmed Background -->
+      <rect x="60" y="96" width="390" height="844" fill="#2F2925" opacity="0.42"/>
+      <!-- Bottom Sheet -->
+      <g id="Step1_Sheet" filter="url(#softShadow)">
+        <rect x="74" y="348" width="362" height="574" rx="28" fill="#FFFFFF"/>
+        <text x="96" y="384" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="17" font-weight="800">新建习惯</text>
+        <rect x="366" y="364" width="52" height="26" rx="13" fill="#F4EFE6"/>
+        <text x="392" y="381" text-anchor="middle" fill="#7A7068" font-size="11" font-weight="800">取消</text>
+
+        <text x="96" y="416" fill="#A69B92" font-size="11" font-weight="800">基础习惯（落位 Loop 5 日列）</text>
+
+        <rect x="94" y="428" width="322" height="62" rx="16" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="110" y="454" fill="#2F2925" font-size="14" font-weight="800">是非打卡</text>
+        <text x="110" y="474" fill="#7A7068" font-size="11">每天 / 每周 X 次 / 指定星期 / 每隔 X 天</text>
+        <text x="400" y="464" text-anchor="end" fill="#5B9A8B" font-size="15" font-weight="800">›</text>
+
+        <rect x="94" y="500" width="322" height="62" rx="16" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="110" y="526" fill="#2F2925" font-size="14" font-weight="800">数值目标</text>
+        <text x="110" y="546" fill="#7A7068" font-size="11">支持「至少达到」与「不超过」· 可展开为快捷卡片</text>
+        <text x="400" y="536" text-anchor="end" fill="#D99B4E" font-size="15" font-weight="800">›</text>
+
+        <text x="96" y="592" fill="#A69B92" font-size="11" font-weight="800">专属组件（单例限制，按需拼装）</text>
+
+        <rect x="94" y="604" width="322" height="62" rx="16" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="110" y="630" fill="#2F2925" font-size="14" font-weight="800">每日喝水</text>
+        <text x="110" y="650" fill="#7A7068" font-size="11">上半区 · 按体重推荐目标与 3 档杯量</text>
+        <rect x="330" y="623" width="74" height="24" rx="12" fill="#E6F1FA"/>
+        <text x="367" y="639" text-anchor="middle" fill="#5A96C8" font-size="10" font-weight="800">已添加 · 编辑</text>
+
+        <rect x="94" y="676" width="322" height="62" rx="16" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="110" y="702" fill="#2F2925" font-size="14" font-weight="800">定时用药 / 补剂</text>
+        <text x="110" y="722" fill="#7A7068" font-size="11">上半区 · 同时间点合并多药 · 疗程自动归档</text>
+        <rect x="330" y="695" width="74" height="24" rx="12" fill="#F9F0DD"/>
+        <text x="367" y="711" text-anchor="middle" fill="#B77E32" font-size="10" font-weight="800">已添加 · 编辑</text>
+
+        <rect x="94" y="748" width="322" height="62" rx="16" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="110" y="774" fill="#2F2925" font-size="14" font-weight="800">训记联动</text>
+        <text x="110" y="794" fill="#7A7068" font-size="11">5 日列 · 自动打卡与模板轮换（关闭训记时隐藏）</text>
+        <rect x="330" y="767" width="74" height="24" rx="12" fill="#FCECE5"/>
+        <text x="367" y="783" text-anchor="middle" fill="#E8835C" font-size="10" font-weight="800">已添加 · 编辑</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT: STEP 2 LIVE PREVIEW CONFIG ==================== -->
+  <g id="Frame_Step2_ConfigPreview" filter="url(#phoneShadow)">
+    <rect x="510" y="96" width="390" height="844" rx="40" fill="#FBF8F3"/>
+    <g clip-path="url(#clipRightPhone)">
+      <text x="536" y="124" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">09:41</text>
+      <rect x="836" y="114" width="22" height="10" rx="2.5" fill="none" stroke="#2F2925" stroke-width="1.4"/>
+      <rect x="838.5" y="116.5" width="14" height="5" rx="1" fill="#2F2925"/>
+
+      <text x="532" y="168" fill="#2F2925" font-size="22" font-weight="800">配置数值目标</text>
+      <rect x="822" y="144" width="58" height="32" rx="16" fill="#5B9A8B"/>
+      <text x="851" y="165" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="800">保存</text>
+
+      <!-- Live Mini Card Preview Stage -->
+      <rect x="528" y="192" width="354" height="114" rx="22" fill="#F4EFE6" stroke="#D8CEC2" stroke-dasharray="5 4"/>
+      <text x="546" y="214" fill="#A69B92" font-size="10.5" font-weight="800">首页实时预览</text>
+      <g filter="url(#softShadow)">
+        <rect x="544" y="224" width="322" height="68" rx="18" fill="#FFFFFF"/>
+        <text x="560" y="250" fill="#2F2925" font-size="14" font-weight="800">背单词</text>
+        <text x="850" y="250" text-anchor="end" fill="#5B9A8B" font-family="Nunito, sans-serif" font-size="12" font-weight="800">0 / 30 个（至少）</text>
+        <rect x="560" y="264" width="212" height="10" rx="5" fill="#E5F2EE"/>
+        <rect x="782" y="258" width="68" height="22" rx="11" fill="#5B9A8B"/>
+        <text x="816" y="273" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">+10 个</text>
+      </g>
+
+      <!-- Minimal Config Form -->
+      <g filter="url(#softShadow)">
+        <rect x="528" y="322" width="354" height="398" rx="24" fill="#FFFFFF"/>
+        <text x="548" y="352" fill="#7A7068" font-size="11.5" font-weight="700">名称与单位</text>
+        <rect x="548" y="362" width="218" height="38" rx="12" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="562" y="386" fill="#2F2925" font-size="13.5" font-weight="800">背单词</text>
+        <rect x="776" y="362" width="86" height="38" rx="12" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="819" y="386" text-anchor="middle" fill="#2F2925" font-size="13.5" font-weight="800">个</text>
+
+        <text x="548" y="428" fill="#7A7068" font-size="11.5" font-weight="700">目标方向</text>
+        <rect x="548" y="438" width="152" height="34" rx="17" fill="#5B9A8B"/>
+        <text x="624" y="459" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">至少达到（养成）</text>
+        <rect x="710" y="438" width="152" height="34" rx="17" fill="#F4EFE6"/>
+        <text x="786" y="459" text-anchor="middle" fill="#7A7068" font-size="12" font-weight="700">不超过（控量）</text>
+
+        <text x="548" y="502" fill="#7A7068" font-size="11.5" font-weight="700">每日目标与快捷步进</text>
+        <rect x="548" y="512" width="152" height="38" rx="12" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="624" y="536" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="14" font-weight="800">30</text>
+        <rect x="710" y="512" width="152" height="38" rx="12" fill="#FBF8F3" stroke="#EAE2D7"/>
+        <text x="786" y="536" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="14" font-weight="800">+10</text>
+
+        <rect x="548" y="572" width="314" height="48" rx="14" fill="#FBF8F3"/>
+        <text x="564" y="601" fill="#2F2925" font-size="13" font-weight="800">在首页展开为快捷卡片</text>
+        <rect x="808" y="584" width="42" height="24" rx="12" fill="#5B9A8B"/>
+        <circle cx="838" cy="596" r="9" fill="#FFFFFF"/>
+
+        <rect x="548" y="636" width="314" height="62" rx="14" fill="#E5F2EE"/>
+        <text x="564" y="660" fill="#3E7568" font-size="11.5" font-weight="800">底层数据模型统一映射</text>
+        <text x="564" y="680" fill="#467C6F" font-size="10.5">复用 uhabits Numerical 习惯表，兼容原版 .db 导入导出</text>
+      </g>
+    </g>
+  </g>
+</svg>

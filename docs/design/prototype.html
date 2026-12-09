@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LoopLog（习惯 · 训记 · 身体 · 轨迹）v2.0 交互原型</title>
+<style>
+  :root {
+    --studio-bg: #1e1a17;
+    --studio-panel: #29231f;
+    --studio-border: #3d342e;
+    --studio-text: #f6f0e8;
+    --studio-muted: #b3a69b;
+  }
+
+  /* Warm Soft — Light */
+  .phone[data-mode="light"] {
+    --bg-canvas: #FBF8F3;
+    --bg-surface: #FFFFFF;
+    --bg-muted: #F4EFE6;
+    --bg-rest: #F8F4ED;
+    --bg-floating: #342E2A;
+    --text-primary: #2F2925;
+    --text-secondary: #7A7068;
+    --text-muted: #A69B92;
+    --text-on-accent: #FFFFFF;
+    --accent-habit: #5B9A8B;
+    --accent-habit-soft: #E5F2EE;
+    --accent-workout: #E8835C;
+    --accent-workout-soft: #FCECE5;
+    --accent-med: #D99B4E;
+    --accent-med-soft: #F9F0DD;
+    --accent-water: #5A96C8;
+    --accent-water-soft: #E6F1FA;
+    --border-subtle: #EAE2D7;
+    --shadow-card: 0 6px 18px rgba(74, 58, 42, 0.07);
+    --shadow-float: 0 14px 32px rgba(52, 46, 42, 0.22);
+    --heat-1: #E3F0EC;
+    --heat-2: #B7DCD1;
+    --heat-3: #83BCAE;
+    --heat-4: #5B9A8B;
+  }
+
+  /* Warm Soft — Dark */
+  .phone[data-mode="dark"] {
+    --bg-canvas: #1C1815;
+    --bg-surface: #27221E;
+    --bg-muted: #332C27;
+    --bg-rest: #2D2722;
+    --bg-floating: #3F3731;
+    --text-primary: #F6F0E8;
+    --text-secondary: #B3A69B;
+    --text-muted: #7D7269;
+    --text-on-accent: #1C1815;
+    --accent-habit: #7AC4B2;
+    --accent-habit-soft: #223631;
+    --accent-workout: #F29D7A;
+    --accent-workout-soft: #3D2921;
+    --accent-med: #E8B772;
+    --accent-med-soft: #3B3123;
+    --accent-water: #7DB4E3;
+    --accent-water-soft: #22303D;
+    --border-subtle: #3A332D;
+    --shadow-card: 0 10px 24px rgba(0, 0, 0, 0.30);
+    --shadow-float: 0 16px 36px rgba(0, 0, 0, 0.45);
+    --heat-1: #23332F;
+    --heat-2: #2F4F47;
+    --heat-3: #4E8779;
+    --heat-4: #7AC4B2;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--studio-bg);
+    color: var(--studio-text);
+    font-family: "Nunito", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 16px 16px 38px; gap: 16px;
+  }
+
+  /* Studio Harness */
+  .studio-bar {
+    width: 100%; max-width: 980px;
+    background: var(--studio-panel); border: 1px solid var(--studio-border);
+    border-radius: 20px; padding: 13px 18px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .studio-title h1 { font-size: 15px; font-weight: 800; }
+  .studio-title p { font-size: 12px; color: var(--studio-muted); margin-top: 2px; }
+  .studio-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .seg {
+    display: inline-flex; background: #1b1714; border: 1px solid var(--studio-border);
+    border-radius: 999px; padding: 3px; gap: 3px;
+  }
+  .seg button {
+    border: none; background: transparent; color: var(--studio-muted);
+    font-size: 12px; font-weight: 700; padding: 5px 13px; border-radius: 999px;
+    cursor: pointer; transition: all .22s cubic-bezier(.34,1.4,.64,1);
+  }
+  .seg button.active { background: #5B9A8B; color: #fff; }
+  .demo-btn {
+    border: 1px solid #57493f; background: #3a3029; color: #f6f0e8;
+    font-size: 12px; font-weight: 700; padding: 6px 13px; border-radius: 999px;
+    cursor: pointer; transition: transform .15s ease, background .2s ease;
+  }
+  .demo-btn:hover { background: #4b3e35; }
+  .demo-btn:active { transform: scale(0.95); }
+
+  .stage {
+    width: 100%; max-width: 980px;
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 26px;
+  }
+
+  /* Phone Shell */
+  .phone {
+    width: 392px; height: 836px;
+    background: var(--bg-canvas); color: var(--text-primary);
+    border-radius: 42px; border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 26px 64px rgba(0,0,0,0.45);
+    overflow: hidden; display: flex; flex-direction: column; position: relative;
+    transition: background .32s ease, color .32s ease;
+    user-select: none;
+  }
+
+  /* Authentic System Status Bar (time + signal/wifi/battery ONLY, no app date) */
+  .status-bar {
+    height: 36px; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+  .sys-icons { display: flex; align-items: center; gap: 6px; color: var(--text-primary); opacity: 0.85; }
+
+  .screen {
+    flex: 1; overflow-y: auto; padding: 4px 16px 112px;
+    display: none; flex-direction: column; gap: 11px;
+  }
+  .screen.active { display: flex; }
+  .screen::-webkit-scrollbar { width: 4px; }
+  .screen::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 4px; }
+
+  @keyframes cardEnter {
+    from { opacity: 0; transform: translateY(12px) scale(0.988); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .screen.active > .anim-in { animation: cardEnter .32s cubic-bezier(.22,1,.36,1) both; }
+  .screen.active > .anim-in:nth-child(1) { animation-delay: 0ms; }
+  .screen.active > .anim-in:nth-child(2) { animation-delay: 35ms; }
+  .screen.active > .anim-in:nth-child(3) { animation-delay: 70ms; }
+  .screen.active > .anim-in:nth-child(4) { animation-delay: 105ms; }
+  .screen.active > .anim-in:nth-child(5) { animation-delay: 140ms; }
+  .screen.active > .anim-in:nth-child(6) { animation-delay: 175ms; }
+
+  /* Seamless Closed-Loop Animations */
+  @keyframes seamlessPulse {
+    0%   { transform: scale(1); opacity: 0.92; box-shadow: 0 0 0 0 rgba(232, 131, 92, 0.45); }
+    50%  { transform: scale(1.14); opacity: 1; box-shadow: 0 0 0 7px rgba(232, 131, 92, 0); }
+    100% { transform: scale(1); opacity: 0.92; box-shadow: 0 0 0 0 rgba(232, 131, 92, 0.45); }
+  }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent-workout);
+    animation: seamlessPulse 2.2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  @keyframes waveFlow {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  @keyframes jellyPop {
+    0%   { transform: scale(0.84); }
+    50%  { transform: scale(1.13); }
+    78%  { transform: scale(0.96); }
+    100% { transform: scale(1); }
+  }
+  @keyframes strokeDraw {
+    from { stroke-dashoffset: 28; }
+    to   { stroke-dashoffset: 0; }
+  }
+  @keyframes lineDraw {
+    from { stroke-dashoffset: 600; }
+    to   { stroke-dashoffset: 0; }
+  }
+  @keyframes autoGlow {
+    0%   { box-shadow: 0 0 0 0 rgba(232,131,92,0.75); transform: scale(0.9); }
+    45%  { box-shadow: 0 0 0 12px rgba(232,131,92,0); transform: scale(1.18); }
+    100% { box-shadow: 0 0 0 0 rgba(232,131,92,0); transform: scale(1); }
+  }
+  @keyframes rowExpand {
+    from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .jelly-pop { animation: jellyPop .34s cubic-bezier(.34,1.56,.64,1); }
+  .auto-glow { animation: autoGlow .75s cubic-bezier(.22,1,.36,1); }
+  .row-new { animation: rowExpand .24s cubic-bezier(.34,1.4,.64,1); }
+  .check-path { stroke-dasharray: 28; stroke-dashoffset: 0; }
+  .jelly-pop .check-path, .auto-glow .check-path { animation: strokeDraw .24s ease-out forwards; }
+  .chart-line-anim { stroke-dasharray: 600; stroke-dashoffset: 0; animation: lineDraw .6s cubic-bezier(.22,1,.36,1) forwards; }
+
+  /* Header (date moved inside page header, cleanly clear of status bar) */
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .header-title-wrap { display: flex; align-items: baseline; gap: 8px; }
+  .page-title { font-size: 25px; font-weight: 800; line-height: 1.15; }
+  .page-date { font-size: 12px; color: var(--text-secondary); font-weight: 700; }
+
+  /* Buttons */
+  .btn {
+    border: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-family: inherit; font-weight: 800; font-size: 12px;
+    padding: 8px 13px; border-radius: 999px;
+    transition: transform .15s cubic-bezier(.34,1.56,.64,1), opacity .15s ease, background .2s ease;
+  }
+  .btn:active { transform: scale(0.93); }
+  .btn-habit { background: var(--accent-habit); color: var(--text-on-accent); }
+  .btn-workout { background: var(--accent-workout); color: var(--text-on-accent); }
+  .btn-workout-soft {
+    background: var(--accent-workout-soft); color: var(--accent-workout);
+    border: 1.5px solid rgba(232,131,92,0.34);
+  }
+  .btn-water { background: var(--accent-water); color: var(--text-on-accent); }
+  .btn-muted { background: var(--bg-muted); color: var(--text-primary); }
+  .btn-icon {
+    width: 36px; height: 36px; padding: 0; border-radius: 50%;
+    background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-card);
+  }
+
+  .card {
+    background: var(--bg-surface); border-radius: 22px; padding: 13px 14px;
+    box-shadow: var(--shadow-card); transition: background .3s ease, box-shadow .3s ease;
+  }
+  .icon-badge {
+    width: 32px; height: 32px; border-radius: 11px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  /* ==================== TAB 1: HABITS (UPPER WIDGETS + LOWER 5-DAY MATRIX) ==================== */
+  /* Slim 2-Row Water Card */
+  .water-head {
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+  }
+  .water-bar-wrap { flex: 1; min-width: 0; }
+  .water-top-line {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 5px;
+  }
+  .water-track {
+    height: 11px; border-radius: 6px; background: var(--accent-water-soft);
+    overflow: hidden; position: relative;
+  }
+  .water-fill {
+    height: 100%; background: var(--accent-water); border-radius: 6px;
+    position: relative; overflow: hidden; transition: width .5s cubic-bezier(.22,1,.36,1);
+  }
+  .water-wave-svg {
+    position: absolute; top: 0; left: 0; width: 200%; height: 100%; opacity: 0.34;
+    animation: waveFlow 3s linear infinite;
+  }
+  .water-btns { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; margin-top: 10px; }
+
+  /* Slim Medicine Card (No left hollow circles, single right action) */
+  .med-slot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 11px; border-radius: 14px; background: var(--bg-muted);
+    margin-top: 6px; transition: background .24s ease;
+  }
+  .med-slot.done { background: var(--accent-habit-soft); }
+  .med-slot.due { background: var(--accent-workout-soft); }
+  .med-plan-time {
+    font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+    color: var(--text-primary); flex-shrink: 0;
+  }
+  .med-scene {
+    font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+    background: rgba(0,0,0,0.06); color: var(--text-secondary); flex-shrink: 0;
+  }
+  .phone[data-mode="dark"] .med-scene { background: rgba(255,255,255,0.08); }
+  .med-action-btn {
+    border: none; cursor: pointer; font-family: inherit;
+    font-size: 11px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
+    background: var(--bg-surface); color: var(--text-primary); flex-shrink: 0;
+    transition: transform .14s ease, background .2s ease;
+  }
+  .med-action-btn:active { transform: scale(0.92); }
+  .med-slot.due .med-action-btn { background: var(--accent-workout); color: var(--text-on-accent); }
+  .med-slot.done .med-action-btn {
+    background: transparent; color: var(--accent-habit);
+    padding: 4px 6px; font-variant-numeric: tabular-nums;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+
+  /* Shared 5-Day Loop Matrix Card (strict column alignment) */
+  .matrix-card { padding: 12px 13px; }
+  .matrix-ruler {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border-subtle);
+  }
+  .ruler-nav { display: flex; align-items: center; gap: 4px; }
+  .ruler-nav-btn {
+    border: none; background: var(--bg-muted); color: var(--text-secondary);
+    width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+    font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  }
+  .ruler-back-today {
+    border: none; background: var(--accent-habit-soft); color: var(--accent-habit);
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; cursor: pointer;
+  }
+  .ruler-cols, .cells {
+    display: grid; grid-template-columns: repeat(5, 30px); gap: 6px; flex-shrink: 0;
+  }
+  .ruler-col {
+    text-align: center; font-size: 10px; font-weight: 700; color: var(--text-muted);
+    font-variant-numeric: tabular-nums; line-height: 1.2;
+  }
+  .ruler-col.today { color: var(--accent-habit); font-weight: 800; }
+
+  .matrix-row-wrap {
+    padding: 9px 0; border-bottom: 1px solid var(--border-subtle);
+  }
+  .matrix-row-wrap:last-child { border-bottom: none; padding-bottom: 2px; }
+  .matrix-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .habit-info { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+  .habit-name { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .habit-meta { font-size: 10.5px; color: var(--text-secondary); margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+  /* 4 Unified Loop Cell States */
+  .cell {
+    width: 30px; height: 30px; border-radius: 10px; border: none;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    font-size: 11px; font-weight: 800; transition: transform .16s ease, background .2s ease;
+    position: relative;
+  }
+  .cell.pressing { transform: scale(0.84); }
+  .cell.done { background: var(--cell-color, var(--accent-habit)); color: var(--text-on-accent); }
+  .cell.today-todo {
+    background: var(--accent-habit-soft); border: 1.5px dashed var(--cell-color, var(--accent-habit));
+    color: var(--cell-color, var(--accent-habit));
+  }
+  .cell.missed { background: var(--bg-muted); color: transparent; }
+  .cell.rest { background: var(--bg-rest); color: var(--text-muted); }
+
+  .quick-train-strip {
+    margin-top: 8px; padding: 6px 10px; border-radius: 12px;
+    background: var(--accent-workout-soft);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  /* ==================== TAB 2: TRAIN ==================== */
+  .hero-train {
+    background: var(--accent-workout); color: #FFFFFF; border-radius: 22px; padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    box-shadow: var(--shadow-card);
+  }
+  .phone[data-mode="dark"] .hero-train { background: var(--accent-workout-soft); color: var(--text-primary); }
+  .recovery-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .rec-chip {
+    font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    background: var(--bg-muted); color: var(--text-secondary);
+  }
+  .rec-chip.ready { background: var(--accent-habit-soft); color: var(--accent-habit); }
+  .rec-chip.tired { background: var(--accent-workout-soft); color: var(--accent-workout); }
+
+  .history-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 0; border-bottom: 1px solid var(--border-subtle); cursor: pointer;
+  }
+  .history-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .split-tag {
+    width: 28px; height: 28px; border-radius: 10px;
+    background: var(--accent-workout-soft); color: var(--accent-workout);
+    font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  /* Live Workout */
+  .set-grid { display: grid; grid-template-columns: 26px 64px 1fr 1fr 44px; gap: 6px; align-items: center; margin-top: 7px; }
+  .set-head { font-size: 10px; color: var(--text-muted); text-align: center; font-weight: 700; }
+  .set-row { padding: 6px; border-radius: 13px; background: var(--bg-canvas); transition: background .25s ease; }
+  .set-row.done { background: var(--accent-habit-soft); }
+  .set-idx { text-align: center; font-size: 12px; font-weight: 800; color: var(--text-secondary); }
+  .set-prev { text-align: center; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .set-input {
+    width: 100%; text-align: center; padding: 6px 4px; border-radius: 10px;
+    border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-primary);
+    font-family: inherit; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .set-check {
+    height: 30px; border-radius: 999px; border: none; background: var(--bg-muted); color: var(--text-muted);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .set-row.done .set-check { background: var(--accent-habit); color: var(--text-on-accent); }
+
+  /* Floating Rest Bar */
+  .rest-bar {
+    position: absolute; left: 14px; right: 14px; bottom: 14px;
+    background: var(--bg-floating); color: #FFFFFF; border-radius: 26px; padding: 12px 15px;
+    display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow-float); z-index: 25;
+    transform: translateY(130%); opacity: 0; pointer-events: none;
+    transition: transform .4s cubic-bezier(.34,1.38,.64,1), opacity .25s ease;
+  }
+  .rest-bar.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .rest-progress { height: 5px; border-radius: 5px; background: rgba(255,255,255,0.16); overflow: hidden; }
+  .rest-progress-fill { height: 100%; border-radius: 5px; background: var(--accent-workout); transition: width .95s linear; }
+  .rest-row { display: flex; align-items: center; justify-content: space-between; }
+  .rest-time { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rest-actions { display: flex; gap: 6px; }
+  .rest-btn {
+    border: none; cursor: pointer; padding: 6px 11px; border-radius: 999px;
+    background: rgba(255,255,255,0.16); color: #fff; font-size: 11px; font-weight: 800;
+  }
+  .rest-btn.skip { background: var(--accent-workout); color: #fff; }
+
+  /* ==================== TAB 3: BODY ==================== */
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .kpi-card {
+    background: var(--bg-surface); border-radius: 20px; padding: 11px 10px;
+    box-shadow: var(--shadow-card);
+  }
+  .kpi-label { font-size: 10px; color: var(--text-secondary); font-weight: 700; }
+  .kpi-val { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 3px 0 2px; }
+  .kpi-val span { font-size: 10px; font-weight: 700; color: var(--text-secondary); margin-left: 2px; }
+  .kpi-sub { font-size: 9.5px; font-weight: 700; color: var(--text-secondary); }
+
+  .metric-tabs {
+    display: inline-flex; background: var(--bg-muted); border-radius: 999px; padding: 3px; gap: 2px;
+  }
+  .metric-tabs button {
+    border: none; background: transparent; color: var(--text-secondary);
+    font-size: 11px; font-weight: 800; padding: 4px 11px; border-radius: 999px; cursor: pointer;
+  }
+  .metric-tabs button.active { background: var(--accent-habit); color: var(--text-on-accent); }
+
+  .body-log-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 12px;
+  }
+  .body-log-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .src-pill {
+    font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    background: var(--bg-muted); color: var(--text-secondary);
+  }
+  .circ-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .circ-box {
+    background: var(--bg-canvas); border-radius: 14px; padding: 9px 11px;
+    display: flex; align-items: baseline; justify-content: space-between;
+  }
+
+  /* ==================== TAB 4: TRACK (READ-ONLY) ==================== */
+  .month-summary {
+    display: flex; align-items: center; justify-content: space-around;
+    background: var(--bg-surface); border-radius: 20px; padding: 11px 10px;
+    box-shadow: var(--shadow-card);
+  }
+  .ms-item { text-align: center; }
+  .ms-val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ms-lbl { font-size: 10px; color: var(--text-secondary); font-weight: 700; margin-top: 1px; }
+
+  .filter-pills { display: flex; gap: 5px; }
+  .f-pill {
+    border: 1px solid var(--border-subtle); background: var(--bg-canvas); color: var(--text-secondary);
+    font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px; transition: all .18s ease;
+  }
+  .f-pill.active-habit { background: var(--accent-habit); color: var(--text-on-accent); border-color: var(--accent-habit); }
+  .f-pill.active-train { background: var(--accent-workout); color: var(--text-on-accent); border-color: var(--accent-workout); }
+  .f-pill.active-body { background: var(--accent-med); color: var(--text-on-accent); border-color: var(--accent-med); }
+
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; text-align: center;
+  }
+  .cal-wd { font-size: 10px; color: var(--text-muted); font-weight: 700; padding-bottom: 4px; }
+  .cal-day {
+    height: 44px; border-radius: 13px; border: 1.5px solid transparent; background: transparent;
+    color: var(--text-primary); font-family: inherit; font-size: 12px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; transition: all .18s ease;
+  }
+  .cal-day:active { transform: scale(0.92); }
+  .cal-day.selected { border-color: var(--accent-workout); background: var(--accent-workout-soft); color: var(--accent-workout); font-weight: 800; }
+  .cal-day.future { color: var(--text-muted); opacity: 0.45; }
+  .cal-dots { display: flex; gap: 2.5px; height: 5px; align-items: center; }
+  .cal-dot { width: 4.5px; height: 4.5px; border-radius: 50%; }
+  .cal-mini-tag {
+    font-size: 9px; font-weight: 800; line-height: 1; padding: 2px 5px; border-radius: 6px;
+  }
+  .day-snapshot-card {
+    background: var(--bg-surface); border-radius: 22px; padding: 14px;
+    box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 8px;
+  }
+  .snap-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 11px; border-radius: 14px; background: var(--bg-canvas);
+    font-size: 12px; cursor: pointer;
+  }
+  .empty-snap {
+    text-align: center; padding: 18px 8px; color: var(--text-muted); font-size: 12.5px; font-weight: 700;
+  }
+
+  /* ==================== DYNAMIC BOTTOM NAV (2~4 TABS) ==================== */
+  .bottom-nav {
+    position: absolute; left: 14px; right: 14px; bottom: 14px;
+    height: 62px; background: var(--bg-surface); border-radius: 31px; box-shadow: var(--shadow-card);
+    display: grid; padding: 6px; z-index: 15;
+    transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .25s ease;
+  }
+  .bottom-nav.hidden { transform: translateY(120%); opacity: 0; pointer-events: none; }
+  .nav-pill {
+    position: absolute; top: 6px; bottom: 6px; left: 6px;
+    border-radius: 25px; background: var(--accent-habit-soft);
+    will-change: transform, width;
+    transition: transform .38s cubic-bezier(.34,1.42,.64,1), width .32s cubic-bezier(.34,1.28,.64,1), background .28s ease;
+    z-index: 0; pointer-events: none;
+  }
+  .nav-item {
+    border: none; background: transparent; color: var(--text-secondary);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; font-family: inherit; font-size: 10.5px; font-weight: 700;
+    position: relative; z-index: 1; transition: color .2s ease;
+  }
+  .nav-item.active { color: var(--accent-habit); font-weight: 800; }
+  .nav-item.active.train-active { color: var(--accent-workout); }
+  .nav-item.active svg { animation: jellyPop .32s cubic-bezier(.34,1.56,.64,1); }
+
+  /* ==================== SHEETS, MODALS, TOAST, PARTICLES ==================== */
+  .toast {
+    position: absolute; top: 44px; left: 18px; right: 18px;
+    background: var(--bg-floating); color: #fff; border-radius: 999px; padding: 9px 15px;
+    font-size: 12px; font-weight: 700; text-align: center; box-shadow: var(--shadow-float);
+    opacity: 0; transform: translateY(-14px) scale(0.96); pointer-events: none;
+    transition: all .26s cubic-bezier(.34,1.4,.64,1); z-index: 55;
+  }
+  .toast.show { opacity: 1; transform: translateY(0) scale(1); }
+  .sheet-backdrop {
+    position: absolute; inset: 0; background: rgba(20, 16, 13, 0.46);
+    opacity: 0; pointer-events: none; transition: opacity .22s ease; z-index: 35;
+    display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+  }
+  .sheet-backdrop.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    width: 100%; max-height: 82%; overflow-y: auto;
+    background: var(--bg-surface); color: var(--text-primary);
+    border-radius: 26px; padding: 16px; box-shadow: var(--shadow-float);
+    transform: translateY(110%); transition: transform .34s cubic-bezier(.34,1.28,.64,1);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sheet-backdrop.show .sheet { transform: translateY(0); }
+
+  .type-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 12px; border-radius: 16px; background: var(--bg-canvas); cursor: pointer;
+    border: 1px solid var(--border-subtle); transition: transform .14s ease;
+  }
+  .type-opt:active { transform: scale(0.98); }
+  .preview-stage {
+    background: var(--bg-canvas); border: 1px dashed var(--border-subtle);
+    border-radius: 18px; padding: 11px;
+  }
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 12px; border-radius: 14px; background: var(--bg-canvas);
+  }
+  .toggle {
+    width: 42px; height: 24px; border-radius: 999px; border: none;
+    background: var(--border-subtle); position: relative; cursor: pointer;
+    transition: background .22s ease; flex-shrink: 0;
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; transition: transform .22s cubic-bezier(.34,1.5,.64,1);
+  }
+  .toggle.on { background: var(--accent-habit); }
+  .toggle.on::after { transform: translateX(18px); }
+  .toggle.locked { opacity: 0.55; cursor: not-allowed; }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: none; cursor: pointer; font-size: 11px; font-weight: 800;
+    padding: 6px 12px; border-radius: 999px; background: var(--bg-muted); color: var(--text-primary);
+  }
+  .chip.active { background: var(--accent-workout); color: var(--text-on-accent); }
+  .chip.active-habit { background: var(--accent-habit); color: var(--text-on-accent); }
+
+  .particle {
+    position: absolute; width: 7px; height: 7px; border-radius: 50%;
+    pointer-events: none; z-index: 60;
+    transition: transform .55s cubic-bezier(.16,1,.3,1), opacity .55s ease-out;
+  }
+
+  .guide-panel {
+    width: 345px; background: var(--studio-panel); border: 1px solid var(--studio-border);
+    border-radius: 22px; padding: 17px; display: flex; flex-direction: column; gap: 11px;
+    font-size: 12.5px; line-height: 1.65;
+  }
+  .guide-panel h3 { font-size: 14.5px; color: #f6f0e8; }
+  .guide-panel ul { padding-left: 17px; color: var(--studio-muted); display: flex; flex-direction: column; gap: 7px; }
+  .guide-panel li strong { color: #f6f0e8; }
+</style>
+</head>
+<body>
+
+  <div class="studio-bar">
+    <div class="studio-title">
+      <h1>LoopLog v2.0 · 习惯 · 训记 · 身体 · 轨迹</h1>
+      <p>四维架构定稿基线原型（含动态 2~4 Tab 开关、长按补卡、纯只读轨迹筛选、+新建两步预览流）</p>
+    </div>
+    <div class="studio-controls">
+      <div class="seg" id="modeSeg">
+        <button class="active" data-val="light">暖浅色</button>
+        <button data-val="dark">暖深色</button>
+      </div>
+      <button class="demo-btn" onclick="openOnboarding()">✨ 首次启动模块勾选</button>
+      <button class="demo-btn" onclick="openSettings()">⚙️ 打开设置</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="phone" id="phone" data-mode="light">
+      <div class="toast" id="toast">提示</div>
+
+      <!-- Authentic System Status Bar ONLY -->
+      <div class="status-bar">
+        <span>09:41</span>
+        <div class="sys-icons">
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor"><rect x="0" y="7" width="2.4" height="4" rx="1"/><rect x="4" y="5" width="2.4" height="6" rx="1"/><rect x="8" y="2.5" width="2.4" height="8.5" rx="1"/><rect x="12" y="0" width="2.4" height="11" rx="1"/></svg>
+          <svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2C5.2 0.8 10.8 0.8 14.5 4.2"/><path d="M4.2 7.2C6.4 5.2 9.6 5.2 11.8 7.2"/><circle cx="8" cy="10.2" r="1.2" fill="currentColor" stroke="none"/></svg>
+          <svg width="21" height="11" viewBox="0 0 22 11" fill="none"><rect x="0.8" y="1" width="17.5" height="9" rx="2.5" stroke="currentColor" stroke-width="1.3"/><rect x="2.6" y="2.8" width="12.5" height="5.4" rx="1.2" fill="currentColor"/><rect x="19.3" y="3.5" width="1.8" height="4" rx="0.9" fill="currentColor"/></svg>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 1: HABITS ==================== -->
+      <div class="screen active" id="screen-habits">
+        <div class="top-row anim-in">
+          <div class="header-title-wrap">
+            <div class="page-title">习惯</div>
+            <span class="page-date">12月9日 · 周三</span>
+          </div>
+          <button class="btn btn-habit" onclick="openCreateTypeSheet()">+ 新建</button>
+        </div>
+
+        <!-- Upper Zone: Rich Widgets -->
+        <div id="upperWidgets" class="anim-in" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+        <!-- Lower Zone: Strictly Aligned Loop 5-Day Matrix -->
+        <div class="card matrix-card anim-in" id="habitMatrixCard"></div>
+      </div>
+
+      <!-- ==================== TAB 2: TRAIN ==================== -->
+      <div class="screen" id="screen-train">
+        <div class="top-row anim-in">
+          <div class="header-title-wrap">
+            <div class="page-title">训记</div>
+            <span class="page-date">12月9日 · 周三</span>
+          </div>
+          <button class="btn btn-muted" onclick="openLibrarySheet()">动作库</button>
+        </div>
+
+        <div class="hero-train anim-in">
+          <div style="font-size:17px;font-weight:800;">自由训练</div>
+          <button class="btn" style="background:#FFFFFF;color:#D96E45;" onclick="startWorkout('自由训练', '自由')">+ 开始训练</button>
+        </div>
+
+        <!-- Weekly Volume & Muscle Recovery -->
+        <div class="card anim-in" id="trainRecoveryCard"></div>
+
+        <!-- Templates -->
+        <div class="top-row anim-in">
+          <strong style="font-size:14.5px;">我的模板</strong>
+          <span style="font-size:12px;color:var(--accent-workout);font-weight:800;cursor:pointer;" onclick="showToast('打开模板编辑器')">+ 新建</span>
+        </div>
+        <div id="templateList" class="anim-in" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+        <!-- Recent Workout History -->
+        <div class="card anim-in" id="recentWorkoutsCard"></div>
+      </div>
+
+      <!-- ==================== TAB 3: BODY ==================== -->
+      <div class="screen" id="screen-body">
+        <div class="top-row anim-in">
+          <div class="header-title-wrap">
+            <div class="page-title">身体</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-muted" style="padding:7px 11px;" onclick="openSyncSheet()">↻ 同步</button>
+            <button class="btn btn-habit" style="padding:7px 11px;" onclick="openBodyInputSheet()">+ 记录</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid anim-in" id="bodyKpiGrid"></div>
+        <div class="card anim-in" id="lineChartCard"></div>
+        <div class="card anim-in" id="bodyHistoryCard"></div>
+        <div class="card anim-in" id="circumferenceCard"></div>
+      </div>
+
+      <!-- ==================== TAB 4: TRACK (PURE READ-ONLY) ==================== -->
+      <div class="screen" id="screen-track">
+        <div class="top-row anim-in">
+          <div class="header-title-wrap">
+            <div class="page-title">轨迹</div>
+          </div>
+          <button class="btn btn-icon" title="设置" onclick="openSettings()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          </button>
+        </div>
+
+        <div class="month-summary anim-in" id="trackMonthSummary"></div>
+        <div class="card anim-in" id="trackCalendarCard"></div>
+        <div class="day-snapshot-card anim-in" id="trackSnapshotCard"></div>
+      </div>
+
+      <!-- ==================== LIVE WORKOUT ==================== -->
+      <div class="screen" id="screen-live" style="padding-bottom:135px;">
+        <div class="top-row anim-in">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="btn btn-muted" style="padding:7px 12px;" onclick="switchTab('train')">收起</button>
+            <div>
+              <div style="font-size:15px;font-weight:800;" id="liveTitle">推日 · 胸 / 肩 / 三头</div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+                <span class="pulse-dot"></span>
+                <span style="font-size:11px;color:var(--accent-workout);font-weight:800;font-variant-numeric:tabular-nums;" id="liveElapsed">00:00</span>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-habit" onclick="openSummarySheet()">完成</button>
+        </div>
+        <div id="liveExercises" style="display:flex;flex-direction:column;gap:12px;"></div>
+        <button class="btn btn-workout-soft" style="width:100%;padding:11px;" onclick="addExtraExercise()">+ 添加动作</button>
+      </div>
+
+      <!-- Floating Rest Timer -->
+      <div class="rest-bar" id="restBar">
+        <div class="rest-progress"><div class="rest-progress-fill" id="restFill" style="width:100%;"></div></div>
+        <div class="rest-row">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="pulse-dot"></span>
+            <div>
+              <div style="font-size:10px;opacity:.75;">组间休息</div>
+              <div class="rest-time" id="restTimeText">01:30</div>
+            </div>
+          </div>
+          <div class="rest-actions">
+            <button class="rest-btn" onclick="adjustRest(-15)">-15s</button>
+            <button class="rest-btn" onclick="adjustRest(15)">+15s</button>
+            <button class="rest-btn skip" onclick="stopRest()">跳过</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic 2~4 Tab Bottom Nav (persistent sliding pill) -->
+      <nav class="bottom-nav" id="bottomNav"><div class="nav-pill" id="navPill"></div></nav>
+
+      <!-- ==================== SHEETS ==================== -->
+
+      <!-- Sheet: Onboarding 1-Step Module Picker -->
+      <div class="sheet-backdrop" id="onboardingBackdrop" onclick="if(event.target===this)closeSheet('onboardingBackdrop')">
+        <div class="sheet">
+          <strong style="font-size:17px;">选择需要记录的模块</strong>
+          <div class="switch-row">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;">日常习惯</div>
+              <div style="font-size:11px;color:var(--text-secondary);">核心模块</div>
+            </div>
+            <button class="toggle on locked"></button>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;">力量训练（训记）</div>
+              <div style="font-size:11px;color:var(--text-secondary);">分化模板、动作库与组间计时</div>
+            </div>
+            <button class="toggle" id="obTrainToggle" onclick="toggleModule('train')"></button>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;">身体数据</div>
+              <div style="font-size:11px;color:var(--text-secondary);">体重、体脂趋势与身体围度</div>
+            </div>
+            <button class="toggle" id="obBodyToggle" onclick="toggleModule('body')"></button>
+          </div>
+          <button class="btn btn-habit" style="width:100%;padding:11px;" onclick="closeSheet('onboardingBackdrop')">进入 LoopLog</button>
+        </div>
+      </div>
+
+      <!-- Sheet: Settings (Moved from old Me tab) -->
+      <div class="sheet-backdrop" id="settingsBackdrop" onclick="if(event.target===this)closeSheet('settingsBackdrop')">
+        <div class="sheet" id="settingsSheetBody"></div>
+      </div>
+
+      <!-- Sheet: Water Secondary Log Drawer -->
+      <div class="sheet-backdrop" id="waterLogBackdrop" onclick="if(event.target===this)closeSheet('waterLogBackdrop')">
+        <div class="sheet" id="waterLogSheetBody"></div>
+      </div>
+
+      <!-- Sheet: Step 1 of + 新建 (Type Selector) -->
+      <div class="sheet-backdrop" id="createTypeBackdrop" onclick="if(event.target===this)closeSheet('createTypeBackdrop')">
+        <div class="sheet" id="createTypeBody"></div>
+      </div>
+
+      <!-- Sheet: Step 2 of + 新建 (Dedicated Config + Live Mini Preview) -->
+      <div class="sheet-backdrop" id="createConfigBackdrop" onclick="if(event.target===this)closeSheet('createConfigBackdrop')">
+        <div class="sheet" id="createConfigBody"></div>
+      </div>
+
+      <!-- Sheet: Exercise Library (Train Top-Right) -->
+      <div class="sheet-backdrop" id="libraryBackdrop" onclick="if(event.target===this)closeSheet('libraryBackdrop')">
+        <div class="sheet" id="librarySheetBody"></div>
+      </div>
+
+      <!-- Sheet: Body Sync (Approaches 1-3) -->
+      <div class="sheet-backdrop" id="syncBackdrop" onclick="if(event.target===this)closeSheet('syncBackdrop')">
+        <div class="sheet">
+          <div class="top-row">
+            <strong style="font-size:16px;">同步与导入</strong>
+            <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('syncBackdrop')">关闭</button>
+          </div>
+          <button class="btn btn-workout" style="width:100%;padding:11px;" onclick="simulateSync('蓝牙秤', 71.2, 16.0)">📡 蓝牙体脂秤直连</button>
+          <button class="btn btn-habit" style="width:100%;padding:11px;" onclick="simulateSync('Health Connect', 71.1, 15.9)">💚 Android Health Connect</button>
+          <button class="btn btn-muted" style="width:100%;padding:11px;" onclick="simulateSync('导出导入', 71.3, 16.1)">📦 导入华为 / 小米 / OPPO 导出包</button>
+        </div>
+      </div>
+
+      <!-- Sheet: Manual Body Input -->
+      <div class="sheet-backdrop" id="bodyInputBackdrop" onclick="if(event.target===this)closeSheet('bodyInputBackdrop')">
+        <div class="sheet">
+          <div class="top-row">
+            <strong style="font-size:16px;">记录体测数据</strong>
+            <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('bodyInputBackdrop')">取消</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">体重 (kg)</div>
+              <input class="set-input" type="number" step="0.1" id="inWeight" value="71.2" />
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">体脂 (%)</div>
+              <input class="set-input" type="number" step="0.1" id="inFat" value="16.0" />
+            </div>
+          </div>
+          <button class="btn btn-habit" style="width:100%;padding:11px;" onclick="saveManualBody()">保存</button>
+        </div>
+      </div>
+
+      <!-- Sheet: Circumference Input -->
+      <div class="sheet-backdrop" id="circBackdrop" onclick="if(event.target===this)closeSheet('circBackdrop')">
+        <div class="sheet">
+          <div class="top-row">
+            <strong style="font-size:16px;">记录身体围度 (cm)</strong>
+            <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('circBackdrop')">取消</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">腰围</div><input class="set-input" type="number" step="0.1" id="inWaist" value="78.2" /></div>
+            <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">胸围</div><input class="set-input" type="number" step="0.1" id="inChest" value="99.4" /></div>
+            <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">臂围</div><input class="set-input" type="number" step="0.1" id="inArm" value="36.4" /></div>
+            <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">大腿围</div><input class="set-input" type="number" step="0.1" id="inThigh" value="56.6" /></div>
+          </div>
+          <button class="btn btn-habit" style="width:100%;padding:11px;" onclick="saveCircumference()">保存</button>
+        </div>
+      </div>
+
+      <!-- Sheet: Read-Only Detail (Track Snapshot Click) -->
+      <div class="sheet-backdrop" id="readOnlyDetailBackdrop" onclick="if(event.target===this)closeSheet('readOnlyDetailBackdrop')">
+        <div class="sheet" id="readOnlyDetailBody"></div>
+      </div>
+
+      <!-- Sheet: Workout Summary -->
+      <div class="sheet-backdrop" id="summaryBackdrop" onclick="if(event.target===this)closeSheet('summaryBackdrop')">
+        <div class="sheet">
+          <div style="text-align:center;">
+            <div style="font-size:26px;">🎉</div>
+            <strong style="font-size:17px;display:block;margin-top:4px;">训练完成</strong>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;">
+            <div style="background:var(--bg-muted);border-radius:15px;padding:10px;">
+              <div style="font-size:18px;font-weight:800;color:var(--accent-workout);" id="sumSets">0</div>
+              <div style="font-size:10px;color:var(--text-secondary);">完成组数</div>
+            </div>
+            <div style="background:var(--bg-muted);border-radius:15px;padding:10px;">
+              <div style="font-size:18px;font-weight:800;color:var(--accent-habit);" id="sumVol">0</div>
+              <div style="font-size:10px;color:var(--text-secondary);">总容量 kg</div>
+            </div>
+            <div style="background:var(--bg-muted);border-radius:15px;padding:10px;">
+              <div style="font-size:18px;font-weight:800;color:var(--accent-med);" id="sumDur">00:00</div>
+              <div style="font-size:10px;color:var(--text-secondary);">训练时长</div>
+            </div>
+          </div>
+          <div style="background:var(--accent-habit-soft);border-radius:14px;padding:9px 12px;font-size:12px;color:var(--accent-habit);font-weight:700;">
+            ✓ 同步打卡：力量训练
+          </div>
+          <button class="btn btn-habit" style="width:100%;padding:11px;" onclick="confirmFinishWorkout()">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="guide-panel">
+      <h3>v2.0 四维架构原型试玩清单</h3>
+      <ul>
+        <li><strong>模块按需开关</strong>：点右上角 <strong>⚙️ 设置</strong>（或上方「首次启动模块勾选」）关闭「力量训练」或「身体数据」，观察底栏平滑重排为 3-Tab / 2-Tab、联动入口与轨迹圆点自动隐藏且数据不丢失。</li>
+        <li><strong>习惯上下分区 &amp; 防误触</strong>：
+          <br>• 喝水卡压缩为两行，点击卡片上半部打开<strong>分次饮水二级抽屉</strong>。
+          <br>• 用药卡去掉左侧空心圆，仅保留右侧唯一 <code>服药</code> / <code>✓ 实际时间</code>。
+          <br>• 5 日矩阵配共享日期标尺（点 <code>‹</code> 回看历史），<strong>单击今日直接打卡，过去 4 天需长按补卡</strong>。
+        </li>
+        <li><strong>+ 新建两步流</strong>：点习惯页右上角 <code>+ 新建</code> → 选基础习惯或单例专属组件 → 在配置页顶部查看<strong>实时迷你卡片预览</strong>并保存生效。</li>
+        <li><strong>训记记录感</strong>：动作库收进右上角；首屏含本周容量/恢复与近期记录；次要模板为淡色描边按钮；休息标注为 <code>⏱ 休 90s</code>。</li>
+        <li><strong>身体动态聚焦</strong>：身高收进设置个人档案；BMI 合并到体重卡；第 3 卡为瘦体重；下半屏展示历史明细与围度。</li>
+        <li><strong>轨迹纯只读筛选</strong>：点击月历右上角 <code>习惯</code>（热力图）、<code>训记</code>（推/拉/腿标签）、<code>体测</code>（体重微标）筛选；点空日期（如 2 号）查看留白提示，全页无编辑控件。</li>
+      </ul>
+    </aside>
+  </div>
+
+<script>
+  const state = {
+    mode: 'light',
+    tab: 'habits',
+    modules: { train: true, body: true },
+    profile: { heightCm: 176, targetWeight: 70.0 },
+    rulerOffset: 0, // 0 = ends at Dec 9 (今), -1 = shifted 1 day earlier, etc.
+    // Upper rich widgets
+    hasWaterWidget: true,
+    waterMl: 1450,
+    waterTarget: 2000,
+    waterSteps: [200, 300, 500],
+    waterLogs: [
+      { time: '08:10', ml: 350 },
+      { time: '09:15', ml: 300 },
+      { time: '10:40', ml: 500 },
+      { time: '11:30', ml: 300 }
+    ],
+    hasMedWidget: true,
+    medSlots: [
+      { id: 1, planTime: '07:30', scene: '饭前', items: '护胃药 2粒', done: true, actualTime: '07:34' },
+      { id: 2, planTime: '12:30', scene: '饭后', items: '维D3 2粒', done: false, due: true, actualTime: '' },
+      { id: 3, planTime: '19:00', scene: '饭后', items: '鱼油 2粒 + 镁 1片', done: false, due: false, actualTime: '' }
+    ],
+    pinnedNumHabits: [],
+    // Lower Loop 5-day habits (days keyed by Dec day 1..9: 'done'|'missed'|'rest'|'today_todo')
+    habits: [
+      {
+        id: 'h-workout', name: '力量训练', preset: 'WORKOUT_LINK', color: 'var(--accent-workout)',
+        meta: '每周 3 次', nextTemplate: '推日 · 胸 / 肩 / 三头',
+        days: { 1:'done', 2:'rest', 3:'rest', 4:'done', 5:'rest', 6:'rest', 7:'done', 8:'rest', 9:'today_todo' }
+      },
+      {
+        id: 'h-read', name: '睡前阅读', preset: 'STANDARD_BOOL', color: 'var(--accent-habit)',
+        meta: '每天 · 连续 8 天',
+        days: { 1:'done', 2:'done', 3:'done', 4:'done', 5:'done', 6:'done', 7:'done', 8:'done', 9:'done' }
+      },
+      {
+        id: 'h-sugar', name: '控糖不超过 1 杯', preset: 'STANDARD_NUM', color: 'var(--accent-med)',
+        meta: '不超过 1 杯 · 今日 0',
+        days: { 1:'done', 2:'done', 3:'missed', 4:'done', 5:'done', 6:'done', 7:'missed', 8:'done', 9:'today_todo' }
+      }
+    ],
+    // Train data
+    selectedMuscle: '胸',
+    templates: [
+      { id: 'push', split: '推', name: '推日 · 胸 / 肩 / 三头', desc: '平板杠铃卧推 · 上斜哑铃 · 哑铃侧平举 · 绳索下压', count: 4, ago: '3 天前', recommended: true },
+      { id: 'pull', split: '拉', name: '拉日 · 背 / 后束 / 二头', desc: '引体向上 · 坐姿划船 · 绳索面拉 · 哑铃弯举', count: 4, ago: '2 天前', recommended: false },
+      { id: 'legs', split: '腿', name: '腿日 · 下肢 / 核心', desc: '杠铃深蹲 · 罗马尼亚硬拉 · 腿举 · 悬垂举腿', count: 4, ago: '2 天前', recommended: false }
+    ],
+    recentWorkouts: [
+      { date: '12/07', split: '腿', title: '腿日 · 下肢 / 核心', exercises: 4, sets: 14, volume: 6420, dur: '48 min' },
+      { date: '12/04', split: '拉', title: '拉日 · 背 / 后束 / 二头', exercises: 4, sets: 15, volume: 5840, dur: '44 min' },
+      { date: '12/01', split: '推', title: '推日 · 胸 / 肩 / 三头', exercises: 4, sets: 16, volume: 6180, dur: '51 min' }
+    ],
+    library: {
+      '胸': [{ name: '平板杠铃卧推', rest: 90 }, { name: '上斜哑铃卧推', rest: 75 }, { name: '器械夹胸', rest: 60 }],
+      '背': [{ name: '引体向上', rest: 90 }, { name: '坐姿绳索划船', rest: 75 }, { name: '高位下拉', rest: 75 }],
+      '腿': [{ name: '杠铃深蹲', rest: 120 }, { name: '罗马尼亚硬拉', rest: 90 }, { name: '腿举', rest: 90 }],
+      '肩': [{ name: '哑铃推举', rest: 75 }, { name: '哑铃侧平举', rest: 60 }, { name: '绳索面拉', rest: 60 }]
+    },
+    liveTitle: '推日 · 胸 / 肩 / 三头',
+    liveSplit: '推',
+    liveSets: [
+      { name: '平板杠铃卧推', muscle: '胸部', rest: 90, sets: [{ prev:'75×10', w:75, r:10, done:true }, { prev:'80×8', w:80, r:8, done:false }, { prev:'80×8', w:80, r:8, done:false }] },
+      { name: '上斜哑铃卧推', muscle: '胸部', rest: 75, sets: [{ prev:'26×10', w:26, r:10, done:false }, { prev:'26×10', w:26, r:10, done:false }] }
+    ],
+    elapsedSec: 0, elapsedTimer: null,
+    restLeft: 0, restTotal: 90, restTimer: null,
+    autoGlowHabitToday: false,
+    // Body data
+    bodyMetric: 'weight',
+    selectedChartIdx: 5,
+    bodyLogs: [
+      { date: '11/15', day: 0, weight: 72.8, fat: 17.1, source: '小米导入' },
+      { date: '11/20', day: 0, weight: 72.5, fat: 16.9, source: '华为导入' },
+      { date: '11/25', day: 0, weight: 72.1, fat: 16.8, source: '蓝牙秤' },
+      { date: '12/01', day: 1, weight: 71.9, fat: 16.5, source: '蓝牙秤' },
+      { date: '12/06', day: 6, weight: 71.7, fat: 16.4, source: '手动' },
+      { date: '12/09', day: 9, weight: 71.4, fat: 16.2, source: '蓝牙秤' }
+    ],
+    circumference: { waist: 78.5, chest: 99.0, arm: 36.2, thigh: 56.5, updated: '12/06' },
+    // Track (pure read-only)
+    trackFilter: 'all', // 'all' | 'habit' | 'train' | 'body'
+    selectedTrackDay: 9,
+    trackDays: {
+      1: { weekday:'周二', habitRatio: 1.0, habitsDone: ['力量训练','睡前阅读','控糖'], water: 2100, med: '3/3', train: { split:'推', title:'推日 · 胸 / 肩 / 三头', detail:'4 动作 · 16 组 · 6,180 kg · 51 min' }, body: { weight: 71.9, fat: 16.5, source:'蓝牙秤' } },
+      2: { weekday:'周三', habitRatio: 0.0, habitsDone: [], water: 0, med: null, train: null, body: null },
+      3: { weekday:'周四', habitRatio: 0.5, habitsDone: ['睡前阅读'], water: 1800, med: '3/3', train: null, body: null },
+      4: { weekday:'周五', habitRatio: 1.0, habitsDone: ['力量训练','睡前阅读','控糖'], water: 2200, med: '3/3', train: { split:'拉', title:'拉日 · 背 / 后束 / 二头', detail:'4 动作 · 15 组 · 5,840 kg · 44 min' }, body: null },
+      5: { weekday:'周六', habitRatio: 0.0, habitsDone: [], water: 0, med: null, train: null, body: null },
+      6: { weekday:'周日', habitRatio: 0.75, habitsDone: ['睡前阅读','控糖'], water: 2050, med: '2/3', train: null, body: { weight: 71.7, fat: 16.4, source:'手动' } },
+      7: { weekday:'周一', habitRatio: 0.9, habitsDone: ['力量训练','睡前阅读'], water: 2400, med: '3/3', train: { split:'腿', title:'腿日 · 下肢 / 核心', detail:'4 动作 · 14 组 · 6,420 kg · 48 min' }, body: null },
+      8: { weekday:'周二', habitRatio: 0.65, habitsDone: ['睡前阅读','控糖'], water: 1900, med: '3/3', train: null, body: null },
+      9: { weekday:'周三', habitRatio: 0.5, habitsDone: ['睡前阅读'], water: 1450, med: '1/3', train: null, body: { weight: 71.4, fat: 16.2, source:'蓝牙秤' } }
+    },
+    // Create flow draft
+    draft: null
+  };
+
+  /* ==================== HELPERS ==================== */
+  const checkSvg = (size = 13) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path class="check-path" d="M5 12.5L9.5 17L19 7.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const clockSvg = () => `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2h5"/></svg>`;
+  const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+  const calcBmi = (w, h) => +(w / ((h / 100) ** 2)).toFixed(1);
+  const calcLean = (w, fat) => +(w * (1 - fat / 100)).toFixed(1);
+
+  function burstParticles(el, colors = ['#5B9A8B', '#E8835C', '#D99B4E', '#5A96C8']) {
+    if (!el) return;
+    const phone = document.getElementById('phone');
+    const pRect = phone.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const cx = r.left - pRect.left + r.width / 2;
+    const cy = r.top - pRect.top + r.height / 2;
+    for (let i = 0; i < 8; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'particle';
+      dot.style.left = cx + 'px'; dot.style.top = cy + 'px';
+      dot.style.background = colors[i % colors.length];
+      phone.appendChild(dot);
+      const angle = (Math.PI * 2 * i) / 8 + (Math.random() * 0.35 - 0.17);
+      const dist = 22 + Math.random() * 16;
+      requestAnimationFrame(() => {
+        dot.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px) scale(0.2)`;
+        dot.style.opacity = '0';
+      });
+      setTimeout(() => dot.remove(), 580);
+    }
+  }
+
+  function animateNumber(el, from, to, suffix = '') {
+    if (!el) return;
+    const start = performance.now(), dur = 340;
+    function step(t) {
+      const p = Math.min(1, (t - start) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(from + (to - from) * ease) + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+  function closeSheet(id) { document.getElementById(id).classList.remove('show'); }
+
+  /* ==================== DYNAMIC BOTTOM NAV (2~4 TABS) ==================== */
+  function getVisibleTabs() {
+    const tabs = [{ id: 'habits', label: '习惯' }];
+    if (state.modules.train) tabs.push({ id: 'train', label: '训记' });
+    if (state.modules.body) tabs.push({ id: 'body', label: '身体' });
+    tabs.push({ id: 'track', label: '轨迹' });
+    return tabs;
+  }
+
+  function navIconSvg(id) {
+    if (id === 'habits') return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 12.2L11 14.7L15.8 9.8" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    if (id === 'train') return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="4" height="10" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.2"/><rect x="17" y="7" width="4" height="10" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.2"/><path d="M7 12H17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+    if (id === 'body') return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 16L9 11L13 14L20 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="7" r="2.2" fill="currentColor"/></svg>`;
+    // Track: Minimal calendar grid with 2-3 color dots
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <rect x="3.5" y="4.5" width="17" height="16" rx="4.5" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="2"/>
+      <path d="M8 2.8V6M16 2.8V6M4 9.5H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="8.5" cy="14.8" r="1.7" fill="#5B9A8B"/>
+      ${state.modules.train ? '<circle cx="12" cy="14.8" r="1.7" fill="#E8835C"/>' : ''}
+      ${state.modules.body ? '<circle cx="15.5" cy="14.8" r="1.7" fill="#D99B4E"/>' : ''}
+    </svg>`;
+  }
+
+  let lastNavTabKey = '';
+  function renderBottomNav(forceRebuild = false) {
+    const tabs = getVisibleTabs();
+    const nav = document.getElementById('bottomNav');
+    const pill = document.getElementById('navPill');
+    const tabKey = tabs.map(t => t.id).join(',');
+
+    if (forceRebuild || tabKey !== lastNavTabKey) {
+      lastNavTabKey = tabKey;
+      nav.style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
+      nav.querySelectorAll('.nav-item').forEach(el => el.remove());
+      tabs.forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'nav-item';
+        btn.dataset.tab = t.id;
+        btn.onclick = () => switchTab(t.id);
+        btn.innerHTML = `${navIconSvg(t.id)}<span>${t.label}</span>`;
+        nav.appendChild(btn);
+      });
+    }
+
+    const activeIdx = Math.max(0, tabs.findIndex(t => t.id === state.tab));
+    pill.style.width = `calc((100% - 12px) / ${tabs.length})`;
+    pill.style.transform = `translateX(${activeIdx * 100}%)`;
+    pill.style.background = state.tab === 'train' ? 'var(--accent-workout-soft)' : 'var(--accent-habit-soft)';
+
+    nav.querySelectorAll('.nav-item').forEach(btn => {
+      const isAct = btn.dataset.tab === state.tab;
+      btn.classList.toggle('active', isAct);
+      btn.classList.toggle('train-active', isAct && state.tab === 'train');
+    });
+  }
+
+  function switchTab(tab) {
+    const visibleIds = getVisibleTabs().map(t => t.id);
+    if (tab !== 'live' && !visibleIds.includes(tab)) tab = 'habits';
+    state.tab = tab;
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + tab).classList.add('active');
+    document.getElementById('bottomNav').classList.toggle('hidden', tab === 'live');
+    if (tab !== 'live') {
+      renderBottomNav();
+      document.getElementById('restBar').classList.remove('show');
+    }
+    if (tab === 'habits') renderHabitsScreen();
+    if (tab === 'train') renderTrainScreen();
+    if (tab === 'body') renderBodyScreen();
+    if (tab === 'track') renderTrackScreen();
+  }
+
+  /* ==================== TAB 1: HABITS (UPPER WIDGETS + 5-DAY MATRIX) ==================== */
+  function renderHabitsScreen(popKey = '', prevWater = null) {
+    renderUpperWidgets(popKey, prevWater);
+    renderHabitMatrix(popKey);
+  }
+
+  function renderUpperWidgets(popKey = '', prevWater = null) {
+    const box = document.getElementById('upperWidgets');
+    let html = '';
+
+    // 1. Slim 2-Row Water Card (logs moved into secondary drawer)
+    if (state.hasWaterWidget) {
+      const pct = Math.min(100, Math.round((state.waterMl / state.waterTarget) * 100));
+      state.trackDays[9].water = state.waterMl;
+      html += `
+        <div class="card">
+          <div class="water-head" onclick="openWaterLogDrawer()">
+            <div class="icon-badge" style="background:var(--accent-water-soft);color:var(--accent-water);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 4C12 4 6 10.6 6 14.5A6 6 0 0 0 18 14.5C18 10.6 12 4 12 4Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="water-bar-wrap">
+              <div class="water-top-line">
+                <strong style="font-size:14px;">每日喝水</strong>
+                <span style="font-size:12px;font-weight:800;color:var(--accent-water);font-variant-numeric:tabular-nums;">
+                  <span id="waterNum">${state.waterMl}</span> / ${state.waterTarget} ml ›
+                </span>
+              </div>
+              <div class="water-track">
+                <div class="water-fill" style="width:${pct}%;">
+                  <svg class="water-wave-svg" viewBox="0 0 200 12" preserveAspectRatio="none">
+                    <path d="M0 6 Q25 1 50 6 T100 6 T150 6 T200 6 V12 H0 Z" fill="#FFFFFF"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="water-btns">
+            <button class="btn" style="background:var(--accent-water-soft);color:var(--accent-water);padding:7px 0;" onclick="addWater(${state.waterSteps[0]}, this)">+${state.waterSteps[0]}</button>
+            <button class="btn btn-water" style="padding:7px 0;" onclick="addWater(${state.waterSteps[1]}, this)">+${state.waterSteps[1]} ml</button>
+            <button class="btn btn-muted" style="padding:7px 0;" onclick="addWater(${state.waterSteps[2]}, this)">+${state.waterSteps[2]}</button>
+            <button class="btn btn-muted" style="padding:7px 11px;" title="撤销上次" onclick="undoWater()">↺</button>
+          </div>
+        </div>`;
+    }
+
+    // 2. Slim Medicine Card (no left hollow circle, right unique action showing plan vs actual time)
+    if (state.hasMedWidget) {
+      const doneCnt = state.medSlots.filter(m => m.done).length;
+      state.trackDays[9].med = `${doneCnt}/${state.medSlots.length}`;
+      html += `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <div style="display:flex;align-items:center;gap:9px;">
+              <div class="icon-badge" style="background:var(--accent-med-soft);color:var(--accent-med);">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="7" width="16" height="10" rx="5" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2.2"/><line x1="12" y1="7" x2="12" y2="17" stroke="currentColor" stroke-width="2"/></svg>
+              </div>
+              <strong style="font-size:14px;">定时用药</strong>
+            </div>
+            <span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--accent-med-soft);color:var(--accent-med);font-variant-numeric:tabular-nums;">
+              ${doneCnt} / ${state.medSlots.length}
+            </span>
+          </div>
+          ${state.medSlots.map((m, idx) => `
+            <div class="med-slot ${m.done ? 'done' : (m.due ? 'due' : '')}">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
+                <span class="med-plan-time">${m.planTime}</span>
+                <span class="med-scene">${m.scene}</span>
+                <span style="font-size:12px;font-weight:700;color:var(--text-primary);">${m.items}</span>
+              </div>
+              <button class="med-action-btn ${popKey === 'med-' + idx ? 'jelly-pop' : ''}" onclick="toggleMed(${idx}, this)">
+                ${m.done ? `${checkSvg(12)} ${m.actualTime}` : '服药'}
+              </button>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    // 3. Pinned Numerical Habits
+    state.pinnedNumHabits.forEach((p, idx) => {
+      const pct = Math.min(100, Math.round((p.val / p.target) * 100));
+      html += `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:14px;">${p.name}</strong>
+            <span style="font-size:12px;font-weight:800;color:var(--accent-habit);font-variant-numeric:tabular-nums;">${p.val} / ${p.target} ${p.unit} (${p.direction === 'AT_MOST' ? '上限' : '目标'})</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="water-track" style="flex:1;background:var(--accent-habit-soft);">
+              <div style="height:100%;width:${pct}%;background:var(--accent-habit);border-radius:6px;transition:width .35s ease;"></div>
+            </div>
+            <button class="btn btn-habit" style="padding:5px 11px;font-size:11px;" onclick="bumpPinned(${idx}, this)">+${p.step} ${p.unit}</button>
+          </div>
+        </div>`;
+    });
+
+    box.innerHTML = html;
+    if (prevWater !== null) animateNumber(document.getElementById('waterNum'), prevWater, state.waterMl, '');
+  }
+
+  function addWater(ml, btn) {
+    const prev = state.waterMl;
+    const was = prev >= state.waterTarget;
+    state.waterMl += ml;
+    state.waterLogs.push({ time: nowHHMM(), ml });
+    renderUpperWidgets('', prev);
+    burstParticles(btn, ['#5A96C8', '#7DB4E3', '#5B9A8B']);
+    if (!was && state.waterMl >= state.waterTarget) showToast(`🎉 饮水已达标 ${state.waterTarget} ml`);
+  }
+  function undoWater() {
+    if (!state.waterLogs.length) return;
+    const prev = state.waterMl;
+    const last = state.waterLogs.pop();
+    state.waterMl = Math.max(0, state.waterMl - last.ml);
+    renderUpperWidgets('', prev);
+  }
+  function openWaterLogDrawer() {
+    const body = document.getElementById('waterLogSheetBody');
+    body.innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:16px;">今日饮水明细</strong>
+        <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('waterLogBackdrop')">关闭</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;background:var(--accent-water-soft);color:var(--accent-water);padding:10px 13px;border-radius:15px;font-size:13px;font-weight:800;">
+        <span>累计 ${state.waterMl} ml</span>
+        <span>目标 ${state.waterTarget} ml</span>
+      </div>
+      ${state.waterLogs.length ? state.waterLogs.slice().reverse().map((l, ri) => {
+        const realIdx = state.waterLogs.length - 1 - ri;
+        return `<div class="body-log-row">
+          <span style="font-weight:800;font-variant-numeric:tabular-nums;">${l.time}</span>
+          <span style="font-weight:800;color:var(--accent-water);">+${l.ml} ml</span>
+          <button class="btn btn-muted" style="padding:3px 9px;font-size:10.5px;" onclick="deleteWaterLog(${realIdx})">删除</button>
+        </div>`;
+      }).join('') : '<div class="empty-snap">今天还没有喝水记录</div>'}
+    `;
+    document.getElementById('waterLogBackdrop').classList.add('show');
+  }
+  function deleteWaterLog(idx) {
+    const removed = state.waterLogs.splice(idx, 1)[0];
+    state.waterMl = Math.max(0, state.waterMl - removed.ml);
+    renderUpperWidgets();
+    openWaterLogDrawer();
+  }
+  function toggleMed(idx, el) {
+    const m = state.medSlots[idx];
+    m.done = !m.done;
+    m.actualTime = m.done ? nowHHMM() : '';
+    renderUpperWidgets(m.done ? 'med-' + idx : '');
+    if (m.done) {
+      burstParticles(el, ['#5B9A8B', '#D99B4E']);
+      showToast(`已服 ${m.items}（${m.actualTime}）`);
+    }
+  }
+  function bumpPinned(idx, el) {
+    const p = state.pinnedNumHabits[idx];
+    p.val = +(p.val + p.step).toFixed(1);
+    renderUpperWidgets();
+    burstParticles(el);
+  }
+
+  /* Lower Loop 5-Day Matrix (Shared Ruler + Click Today / Long-Press Past) */
+  function getRulerDays() {
+    const endDay = Math.max(5, Math.min(9, 9 + state.rulerOffset));
+    return [endDay - 4, endDay - 3, endDay - 2, endDay - 1, endDay];
+  }
+
+  function renderHabitMatrix(popKey = '') {
+    const days = getRulerDays();
+    const visibleHabits = state.habits.filter(h => !(h.preset === 'WORKOUT_LINK' && !state.modules.train));
+    const card = document.getElementById('habitMatrixCard');
+
+    card.innerHTML = `
+      <div class="matrix-ruler">
+        <div class="ruler-nav">
+          <button class="ruler-nav-btn" title="回看更早" onclick="shiftRuler(-1)" ${days[0] <= 1 ? 'style="opacity:.35;pointer-events:none;"' : ''}>‹</button>
+          <button class="ruler-nav-btn" title="向后" onclick="shiftRuler(1)" ${state.rulerOffset === 0 ? 'style="opacity:.35;pointer-events:none;"' : ''}>›</button>
+          ${state.rulerOffset < 0 ? `<button class="ruler-back-today" onclick="state.rulerOffset=0;renderHabitMatrix()">回今日</button>` : ''}
+        </div>
+        <div class="ruler-cols">
+          ${days.map(d => `<div class="ruler-col ${d === 9 ? 'today' : ''}">${d === 9 ? '今' : '12/' + d}</div>`).join('')}
+        </div>
+      </div>
+
+      ${visibleHabits.map((h, hi) => {
+        const isTodayDone = h.days[9] === 'done';
+        return `
+          <div class="matrix-row-wrap">
+            <div class="matrix-row">
+              <div class="habit-info">
+                <div class="icon-badge" style="background:${h.preset === 'WORKOUT_LINK' ? 'var(--accent-workout-soft)' : 'var(--accent-habit-soft)'};color:${h.color};">
+                  ${h.preset === 'WORKOUT_LINK'
+                    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="4" height="10" rx="2" stroke="currentColor" stroke-width="2.2"/><rect x="17" y="7" width="4" height="10" rx="2" stroke="currentColor" stroke-width="2.2"/><path d="M7 12H17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+                    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 12.2L11 14.7L15.5 9.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+                </div>
+                <div style="min-width:0;">
+                  <div class="habit-name">${h.name}</div>
+                  <div class="habit-meta">${h.meta}</div>
+                </div>
+              </div>
+              <div class="cells">
+                ${days.map(d => {
+                  const st = h.days[d] || (d === 9 ? 'today_todo' : 'missed');
+                  const key = `${h.id}-${d}`;
+                  const glow = (state.autoGlowHabitToday && h.preset === 'WORKOUT_LINK' && d === 9) ? 'auto-glow' : '';
+                  const pop = popKey === key ? 'jelly-pop' : '';
+                  const cls = st === 'done' ? 'done' : (st === 'today_todo' ? 'today-todo' : (st === 'rest' ? 'rest' : 'missed'));
+                  const inner = st === 'done' ? checkSvg(13) : (st === 'today_todo' ? '+' : (st === 'rest' ? '−' : ''));
+                  return `<button class="cell ${cls} ${pop} ${glow}" style="--cell-color:${h.color};"
+                    onpointerdown="onCellDown('${h.id}', ${d}, this)"
+                    onpointerup="onCellUp('${h.id}', ${d}, this)"
+                    onpointerleave="onCellCancel(this)"
+                    onpointercancel="onCellCancel(this)">${inner}</button>`;
+                }).join('')}
+              </div>
+            </div>
+            ${h.preset === 'WORKOUT_LINK' && state.modules.train && !isTodayDone ? `
+              <div class="quick-train-strip row-new">
+                <span style="font-size:11.5px;font-weight:800;color:var(--accent-workout);">推荐 · ${h.nextTemplate}</span>
+                <button class="btn btn-workout" style="padding:4px 11px;font-size:11px;" onclick="startWorkout('${h.nextTemplate}', '推')">▶ 去开练</button>
+              </div>` : ''}
+          </div>`;
+      }).join('')}
+    `;
+    if (state.autoGlowHabitToday) setTimeout(() => { state.autoGlowHabitToday = false; }, 800);
+  }
+
+  function shiftRuler(delta) {
+    state.rulerOffset = Math.max(-4, Math.min(0, state.rulerOffset + delta));
+    renderHabitMatrix();
+  }
+
+  // Click Today vs Long-Press Past (Anti-Accidental Tap)
+  let pressTimer = null, longPressFired = false;
+  function onCellDown(habitId, day, el) {
+    longPressFired = false;
+    el.classList.add('pressing');
+    if (day < 9) {
+      pressTimer = setTimeout(() => {
+        longPressFired = true;
+        el.classList.remove('pressing');
+        toggleHabitDay(habitId, day, el, true);
+      }, 420);
+    }
+  }
+  function onCellUp(habitId, day, el) {
+    clearTimeout(pressTimer);
+    el.classList.remove('pressing');
+    if (day === 9) {
+      toggleHabitDay(habitId, day, el, false);
+    } else if (!longPressFired) {
+      showToast('长按可补卡或撤销');
+    }
+  }
+  function onCellCancel(el) {
+    clearTimeout(pressTimer);
+    el.classList.remove('pressing');
+  }
+  function toggleHabitDay(habitId, day, el, isBackfill) {
+    const h = state.habits.find(x => x.id === habitId);
+    if (!h) return;
+    const cur = h.days[day] || (day === 9 ? 'today_todo' : 'missed');
+    const next = cur === 'done' ? (day === 9 ? 'today_todo' : 'missed') : 'done';
+    h.days[day] = next;
+    // Sync Dec 9 habit summary to Track
+    if (day === 9) {
+      const doneList = state.habits.filter(x => !(x.preset === 'WORKOUT_LINK' && !state.modules.train) && x.days[9] === 'done').map(x => x.name);
+      const total = state.habits.filter(x => !(x.preset === 'WORKOUT_LINK' && !state.modules.train)).length;
+      state.trackDays[9].habitsDone = doneList;
+      state.trackDays[9].habitRatio = total ? doneList.length / total : 0;
+    }
+    renderHabitMatrix(next === 'done' ? `${habitId}-${day}` : '');
+    if (next === 'done') {
+      burstParticles(el);
+      if (isBackfill) showToast(`已补卡：12/${day} ${h.name}`);
+    } else if (isBackfill) {
+      showToast(`已撤销：12/${day} ${h.name}`);
+    }
+  }
+
+  /* ==================== TAB 2: TRAIN ==================== */
+  function renderTrainScreen() {
+    const weekVol = state.recentWorkouts.reduce((s, w) => s + w.volume, 0);
+    document.getElementById('trainRecoveryCard').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:baseline;">
+        <strong style="font-size:14px;">本周训练</strong>
+        <span style="font-size:12px;font-weight:800;color:var(--accent-workout);font-variant-numeric:tabular-nums;">${state.recentWorkouts.length} 练 · ${(weekVol / 1000).toFixed(1)} 吨</span>
+      </div>
+      <div class="recovery-row">
+        <span class="rec-chip ready">胸 · 已恢复</span>
+        <span class="rec-chip ready">肩 · 已恢复</span>
+        <span class="rec-chip">背 · 恢复中</span>
+        <span class="rec-chip tired">腿 · 2天前</span>
+      </div>
+    `;
+
+    document.getElementById('templateList').innerHTML = state.templates.map(t => `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="split-tag">${t.split}</span>
+            <strong style="font-size:14.5px;">${t.name}</strong>
+          </div>
+          <button class="btn ${t.recommended ? 'btn-workout' : 'btn-workout-soft'}" style="padding:6px 13px;" onclick="startWorkout('${t.name}', '${t.split}')">开练</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);margin:7px 0 4px;">${t.desc}</div>
+        <div style="font-size:11px;color:var(--text-muted);">${t.count} 个动作 · ${t.ago}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('recentWorkoutsCard').innerHTML = `
+      <strong style="font-size:14px;display:block;margin-bottom:4px;">近期训练记录</strong>
+      ${state.recentWorkouts.map((w, i) => `
+        <div class="history-item" onclick="openReadOnlyWorkout(${i})">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="split-tag">${w.split}</span>
+            <div>
+              <div style="font-size:13px;font-weight:800;">${w.title}</div>
+              <div style="font-size:11px;color:var(--text-secondary);font-variant-numeric:tabular-nums;">${w.date} · ${w.exercises} 动作 · ${w.sets} 组 · ${w.volume.toLocaleString()} kg</div>
+            </div>
+          </div>
+          <span style="font-size:11px;color:var(--text-muted);font-weight:700;">${w.dur} ›</span>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  function openReadOnlyWorkout(i) {
+    const w = state.recentWorkouts[i];
+    document.getElementById('readOnlyDetailBody').innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:16px;">${w.title}</strong>
+        <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('readOnlyDetailBackdrop')">关闭</button>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);">${w.date} · 时长 ${w.dur}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;">
+        <div style="background:var(--bg-canvas);padding:10px;border-radius:14px;"><strong>${w.exercises}</strong><div style="font-size:10px;color:var(--text-secondary);">动作</div></div>
+        <div style="background:var(--bg-canvas);padding:10px;border-radius:14px;"><strong>${w.sets}</strong><div style="font-size:10px;color:var(--text-secondary);">完成组</div></div>
+        <div style="background:var(--bg-canvas);padding:10px;border-radius:14px;"><strong>${w.volume.toLocaleString()}</strong><div style="font-size:10px;color:var(--text-secondary);">容量 kg</div></div>
+      </div>
+    `;
+    document.getElementById('readOnlyDetailBackdrop').classList.add('show');
+  }
+
+  function openLibrarySheet() {
+    renderLibrarySheet();
+    document.getElementById('libraryBackdrop').classList.add('show');
+  }
+  function renderLibrarySheet() {
+    document.getElementById('librarySheetBody').innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:16px;">动作库</strong>
+        <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('libraryBackdrop')">关闭</button>
+      </div>
+      <div class="chip-row">
+        ${Object.keys(state.library).map(m => `<button class="chip ${m === state.selectedMuscle ? 'active' : ''}" onclick="state.selectedMuscle='${m}';renderLibrarySheet()">${m}</button>`).join('')}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+        ${state.library[state.selectedMuscle].map(ex => `
+          <div class="switch-row">
+            <strong style="font-size:13px;">${ex.name}</strong>
+            <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:var(--text-secondary);font-variant-numeric:tabular-nums;">
+              ${clockSvg()} 休 ${ex.rest}s
+            </span>
+          </div>
+        `).join('')}
+      </div>
+      <button class="btn btn-workout-soft" style="width:100%;padding:10px;" onclick="showToast('新建自定义动作')">+ 新增动作</button>
+    `;
+  }
+
+  /* Live Workout */
+  function renderLive(popKey = '', newRowKey = '') {
+    document.getElementById('liveExercises').innerHTML = state.liveSets.map((ex, ei) => `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:14px;">${ei + 1}. ${ex.name}</strong>
+          <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-secondary);font-weight:700;">
+            ${ex.muscle} · ${clockSvg()} 休 ${ex.rest}s
+          </span>
+        </div>
+        <div class="set-grid"><div class="set-head">组</div><div class="set-head">上次</div><div class="set-head">重量 kg</div><div class="set-head">次数</div><div class="set-head">完成</div></div>
+        ${ex.sets.map((s, si) => {
+          const k = `${ei}-${si}`;
+          return `<div class="set-grid set-row ${s.done ? 'done' : ''} ${newRowKey === k ? 'row-new' : ''}">
+            <div class="set-idx">${si + 1}</div>
+            <div class="set-prev">${s.prev}</div>
+            <input class="set-input" type="number" value="${s.w}" onchange="state.liveSets[${ei}].sets[${si}].w=Number(this.value)" />
+            <input class="set-input" type="number" value="${s.r}" onchange="state.liveSets[${ei}].sets[${si}].r=Number(this.value)" />
+            <button class="set-check ${popKey === k ? 'jelly-pop' : ''}" onclick="toggleSet(${ei}, ${si}, this)">${checkSvg(13)}</button>
+          </div>`;
+        }).join('')}
+        <button class="btn btn-muted" style="width:100%;margin-top:9px;padding:7px;" onclick="addSet(${ei})">+ 添加一组</button>
+      </div>
+    `).join('');
+  }
+  function startWorkout(title, split = '推') {
+    state.liveTitle = title; state.liveSplit = split;
+    document.getElementById('liveTitle').textContent = title;
+    state.elapsedSec = 0; clearInterval(state.elapsedTimer);
+    document.getElementById('liveElapsed').textContent = '00:00';
+    state.elapsedTimer = setInterval(() => {
+      state.elapsedSec++;
+      const mm = String(Math.floor(state.elapsedSec / 60)).padStart(2, '0');
+      const ss = String(state.elapsedSec % 60).padStart(2, '0');
+      document.getElementById('liveElapsed').textContent = `${mm}:${ss}`;
+    }, 1000);
+    renderLive();
+    switchTab('live');
+  }
+  function toggleSet(ei, si, el) {
+    const s = state.liveSets[ei].sets[si];
+    s.done = !s.done;
+    renderLive(s.done ? `${ei}-${si}` : '');
+    if (s.done) { burstParticles(el, ['#5B9A8B', '#E8835C']); startRest(state.liveSets[ei].rest); }
+  }
+  function addSet(ei) {
+    const sets = state.liveSets[ei].sets;
+    const last = sets[sets.length - 1];
+    sets.push({ prev: last.prev, w: last.w, r: last.r, done: false });
+    renderLive('', `${ei}-${sets.length - 1}`);
+  }
+  function addExtraExercise() {
+    state.liveSets.push({ name: '哑铃侧平举', muscle: '肩部', rest: 60, sets: [{ prev: '10×15', w: 10, r: 15, done: false }] });
+    renderLive('', `${state.liveSets.length - 1}-0`);
+  }
+  function startRest(sec) {
+    state.restTotal = sec; state.restLeft = sec;
+    document.getElementById('restBar').classList.add('show');
+    updateRestUi(); clearInterval(state.restTimer);
+    state.restTimer = setInterval(() => {
+      state.restLeft--;
+      if (state.restLeft <= 0) { stopRest(); showToast('休息结束，准备下一组'); }
+      else updateRestUi();
+    }, 1000);
+  }
+  function adjustRest(delta) {
+    state.restLeft = Math.max(5, state.restLeft + delta);
+    state.restTotal = Math.max(state.restTotal, state.restLeft);
+    updateRestUi();
+  }
+  function stopRest() { clearInterval(state.restTimer); document.getElementById('restBar').classList.remove('show'); }
+  function updateRestUi() {
+    const mm = String(Math.floor(state.restLeft / 60)).padStart(2, '0');
+    const ss = String(state.restLeft % 60).padStart(2, '0');
+    document.getElementById('restTimeText').textContent = `${mm}:${ss}`;
+    document.getElementById('restFill').style.width = Math.max(0, Math.min(100, (state.restLeft / state.restTotal) * 100)) + '%';
+  }
+  function openSummarySheet() {
+    let sets = 0, vol = 0;
+    state.liveSets.forEach(ex => ex.sets.forEach(s => { if (s.done) { sets++; vol += Number(s.w) * Number(s.r); } }));
+    const mm = String(Math.floor(state.elapsedSec / 60)).padStart(2, '0');
+    const ss = String(state.elapsedSec % 60).padStart(2, '0');
+    document.getElementById('sumDur').textContent = `${mm}:${ss}`;
+    document.getElementById('summaryBackdrop').classList.add('show');
+    animateNumber(document.getElementById('sumSets'), 0, Math.max(sets, 1));
+    animateNumber(document.getElementById('sumVol'), 0, Math.max(vol, 750));
+  }
+  function confirmFinishWorkout() {
+    closeSheet('summaryBackdrop'); clearInterval(state.elapsedTimer); stopRest();
+    let sets = 0, vol = 0;
+    state.liveSets.forEach(ex => ex.sets.forEach(s => { if (s.done) { sets++; vol += Number(s.w) * Number(s.r); } }));
+    const wh = state.habits.find(h => h.preset === 'WORKOUT_LINK');
+    if (wh) wh.days[9] = 'done';
+    state.recentWorkouts.unshift({ date: '12/09', split: state.liveSplit, title: state.liveTitle, exercises: state.liveSets.length, sets: Math.max(sets, 1), volume: Math.max(vol, 750), dur: `${Math.max(1, Math.round(state.elapsedSec/60))} min` });
+    state.trackDays[9].train = { split: state.liveSplit, title: state.liveTitle, detail: `${state.liveSets.length} 动作 · ${Math.max(sets, 1)} 组 · ${Math.max(vol, 750)} kg` };
+    if (!state.trackDays[9].habitsDone.includes('力量训练')) state.trackDays[9].habitsDone.unshift('力量训练');
+    state.trackDays[9].habitRatio = 0.85;
+    state.autoGlowHabitToday = true;
+    switchTab('habits');
+    setTimeout(() => { renderHabitMatrix('h-workout-9'); showToast('已保存训练并打卡「力量训练」'); }, 180);
+  }
+
+  /* ==================== TAB 3: BODY (DYNAMIC METRICS + HISTORY + CIRCUMFERENCE) ==================== */
+  function renderBodyScreen() {
+    const latest = state.bodyLogs[state.bodyLogs.length - 1];
+    const prev = state.bodyLogs[state.bodyLogs.length - 2] || latest;
+    const wDiff = +(latest.weight - prev.weight).toFixed(1);
+    const fDiff = +(latest.fat - prev.fat).toFixed(1);
+    const bmi = calcBmi(latest.weight, state.profile.heightCm);
+    const lean = calcLean(latest.weight, latest.fat);
+    const toTarget = +(latest.weight - state.profile.targetWeight).toFixed(1);
+
+    // 3 Dynamic Cards (Height moved to Settings Profile, BMI merged into Weight sub, 3rd card = Lean Mass / Target)
+    document.getElementById('bodyKpiGrid').innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">体重</div>
+        <div class="kpi-val">${latest.weight}<span>kg</span></div>
+        <div class="kpi-sub" style="color:var(--accent-habit);">BMI ${bmi} · ${wDiff <= 0 ? '↓' : '↑'}${Math.abs(wDiff)}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">体脂率</div>
+        <div class="kpi-val">${latest.fat}<span>%</span></div>
+        <div class="kpi-sub" style="color:var(--accent-workout);">${fDiff <= 0 ? '↓' : '↑'}${Math.abs(fDiff)}% · ${latest.source}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">瘦体重</div>
+        <div class="kpi-val">${lean}<span>kg</span></div>
+        <div class="kpi-sub" style="color:var(--accent-med);">${toTarget > 0 ? `距目标 ${toTarget}kg` : '已达目标'}</div>
+      </div>
+    `;
+    renderLineChart();
+
+    // Lower Half: Body Measurement History + Circumference (Calendar moved to Track!)
+    document.getElementById('bodyHistoryCard').innerHTML = `
+      <strong style="font-size:14px;display:block;margin-bottom:4px;">历史体测明细</strong>
+      ${state.bodyLogs.slice().reverse().slice(0, 5).map(l => `
+        <div class="body-log-row">
+          <span style="font-weight:800;font-variant-numeric:tabular-nums;">${l.date}</span>
+          <span style="font-weight:800;font-variant-numeric:tabular-nums;">${l.weight} kg · ${l.fat}%</span>
+          <span class="src-pill">${l.source}</span>
+        </div>
+      `).join('')}
+    `;
+
+    const c = state.circumference;
+    document.getElementById('circumferenceCard').innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:14px;">身体围度</strong>
+        <button class="btn btn-muted" style="padding:4px 10px;font-size:11px;" onclick="document.getElementById('circBackdrop').classList.add('show')">+ 记围度</button>
+      </div>
+      <div class="circ-grid">
+        <div class="circ-box"><span style="font-size:11.5px;color:var(--text-secondary);">腰围</span><strong style="font-size:14px;font-variant-numeric:tabular-nums;">${c.waist} <small style="font-weight:700;color:var(--text-muted);">cm</small></strong></div>
+        <div class="circ-box"><span style="font-size:11.5px;color:var(--text-secondary);">胸围</span><strong style="font-size:14px;font-variant-numeric:tabular-nums;">${c.chest} <small style="font-weight:700;color:var(--text-muted);">cm</small></strong></div>
+        <div class="circ-box"><span style="font-size:11.5px;color:var(--text-secondary);">臂围</span><strong style="font-size:14px;font-variant-numeric:tabular-nums;">${c.arm} <small style="font-weight:700;color:var(--text-muted);">cm</small></strong></div>
+        <div class="circ-box"><span style="font-size:11.5px;color:var(--text-secondary);">大腿围</span><strong style="font-size:14px;font-variant-numeric:tabular-nums;">${c.thigh} <small style="font-weight:700;color:var(--text-muted);">cm</small></strong></div>
+      </div>
+    `;
+  }
+
+  function renderLineChart() {
+    const m = state.bodyMetric;
+    const vals = state.bodyLogs.map(l => m === 'weight' ? l.weight : (m === 'fat' ? l.fat : calcLean(l.weight, l.fat)));
+    const unit = m === 'fat' ? '%' : 'kg';
+    const color = m === 'weight' ? 'var(--accent-habit)' : (m === 'fat' ? 'var(--accent-workout)' : 'var(--accent-med)');
+    const gradHex = m === 'weight' ? '#5B9A8B' : (m === 'fat' ? '#E8835C' : '#D99B4E');
+    const minV = Math.min(...vals) - 0.5, maxV = Math.max(...vals) + 0.5;
+    const W = 320, H = 132, padL = 28, padR = 16, padT = 18, padB = 22;
+    const pts = vals.map((v, i) => ({
+      x: padL + (i / Math.max(1, vals.length - 1)) * (W - padL - padR),
+      y: padT + (1 - (v - minV) / (maxV - minV || 1)) * (H - padT - padB),
+      v, log: state.bodyLogs[i]
+    }));
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const cx = (pts[i].x + pts[i+1].x) / 2;
+      d += ` C ${cx} ${pts[i].y}, ${cx} ${pts[i+1].y}, ${pts[i+1].x} ${pts[i+1].y}`;
+    }
+    const areaD = `${d} L ${pts[pts.length-1].x} ${H-padB} L ${pts[0].x} ${H-padB} Z`;
+    const sel = pts[Math.min(state.selectedChartIdx, pts.length - 1)];
+
+    document.getElementById('lineChartCard').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div class="metric-tabs">
+          <button class="${m==='weight'?'active':''}" onclick="state.bodyMetric='weight';renderLineChart()">体重</button>
+          <button class="${m==='fat'?'active':''}" onclick="state.bodyMetric='fat';renderLineChart()">体脂</button>
+          <button class="${m==='lean'?'active':''}" onclick="state.bodyMetric='lean';renderLineChart()">瘦体重</button>
+        </div>
+        <span style="font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;">${sel.log.date} · ${sel.v}${unit}</span>
+      </div>
+      <svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:visible;">
+        <defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${gradHex}" stop-opacity="0.26"/><stop offset="100%" stop-color="${gradHex}" stop-opacity="0"/></linearGradient></defs>
+        <line x1="${padL}" y1="${padT}" x2="${W-padR}" y2="${padT}" stroke="var(--border-subtle)" stroke-width="1"/>
+        <line x1="${padL}" y1="${(padT+H-padB)/2}" x2="${W-padR}" y2="${(padT+H-padB)/2}" stroke="var(--border-subtle)" stroke-width="1"/>
+        <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="var(--border-subtle)" stroke-width="1"/>
+        <text x="2" y="${padT+4}" fill="var(--text-muted)" font-size="9">${maxV.toFixed(1)}</text>
+        <text x="2" y="${H-padB}" fill="var(--text-muted)" font-size="9">${minV.toFixed(1)}</text>
+        <path d="${areaD}" fill="url(#cg)"/>
+        <path class="chart-line-anim" d="${d}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round"/>
+        ${pts.map((p, i) => `
+          <g style="cursor:pointer;" onclick="state.selectedChartIdx=${i};renderLineChart()">
+            <circle cx="${p.x}" cy="${p.y}" r="${i === state.selectedChartIdx ? 5.5 : 3.8}" fill="${i === state.selectedChartIdx ? 'var(--accent-workout)' : 'var(--bg-surface)'}" stroke="${i === state.selectedChartIdx ? '#FFFFFF' : color}" stroke-width="2.3"/>
+            <text x="${p.x}" y="${H-5}" text-anchor="middle" fill="${i === state.selectedChartIdx ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="9" font-weight="${i === state.selectedChartIdx ? '800' : '600'}">${p.log.date}</text>
+          </g>
+        `).join('')}
+      </svg>
+    `;
+  }
+
+  function openSyncSheet() { document.getElementById('syncBackdrop').classList.add('show'); }
+  function openBodyInputSheet() { document.getElementById('bodyInputBackdrop').classList.add('show'); }
+  function simulateSync(src, w, fat) {
+    closeSheet('syncBackdrop');
+    state.bodyLogs[state.bodyLogs.length - 1] = { date: '12/09', day: 9, weight: w, fat, source: src };
+    state.trackDays[9].body = { weight: w, fat, source: src };
+    state.selectedChartIdx = state.bodyLogs.length - 1;
+    renderBodyScreen();
+    showToast(`已同步（${src}）：${w}kg · ${fat}%`);
+  }
+  function saveManualBody() {
+    const w = parseFloat(document.getElementById('inWeight').value) || 71.2;
+    const fat = parseFloat(document.getElementById('inFat').value) || 16.0;
+    state.bodyLogs[state.bodyLogs.length - 1] = { date: '12/09', day: 9, weight: w, fat, source: '手动' };
+    state.trackDays[9].body = { weight: w, fat, source: '手动' };
+    state.selectedChartIdx = state.bodyLogs.length - 1;
+    closeSheet('bodyInputBackdrop');
+    renderBodyScreen();
+    showToast(`已记录：${w}kg · ${fat}%`);
+  }
+  function saveCircumference() {
+    state.circumference = {
+      waist: parseFloat(document.getElementById('inWaist').value) || 78.2,
+      chest: parseFloat(document.getElementById('inChest').value) || 99.4,
+      arm: parseFloat(document.getElementById('inArm').value) || 36.4,
+      thigh: parseFloat(document.getElementById('inThigh').value) || 56.6,
+      updated: '12/09'
+    };
+    closeSheet('circBackdrop');
+    renderBodyScreen();
+    showToast('已更新身体围度');
+  }
+
+  /* ==================== TAB 4: TRACK (PURE READ-ONLY) ==================== */
+  function renderTrackScreen() {
+    // Reset invalid filter if module disabled
+    if (state.trackFilter === 'train' && !state.modules.train) state.trackFilter = 'all';
+    if (state.trackFilter === 'body' && !state.modules.body) state.trackFilter = 'all';
+
+    // 1. Top Monthly Summary Strip
+    const trainCnt = Object.values(state.trackDays).filter(d => d.train).length;
+    const bodyCnt = Object.values(state.trackDays).filter(d => d.body).length;
+    document.getElementById('trackMonthSummary').innerHTML = `
+      <div class="ms-item"><div class="ms-val" style="color:var(--accent-habit);">86%</div><div class="ms-lbl">本月习惯</div></div>
+      ${state.modules.train ? `<div class="ms-item"><div class="ms-val" style="color:var(--accent-workout);">${trainCnt} 次</div><div class="ms-lbl">本月训记</div></div>` : ''}
+      ${state.modules.body ? `<div class="ms-item"><div class="ms-val" style="color:var(--accent-med);">${bodyCnt} 次</div><div class="ms-lbl">本月体测</div></div>` : ''}
+    `;
+
+    // 2. Aggregated Calendar with Clickable Filter Pills
+    const f = state.trackFilter;
+    const days = Array.from({ length: 14 }, (_, i) => i + 1);
+    document.getElementById('trackCalendarCard').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <strong style="font-size:14.5px;">2026 年 12 月</strong>
+        <div class="filter-pills">
+          <button class="f-pill ${f==='habit'?'active-habit':''}" onclick="toggleTrackFilter('habit')">
+            <span style="width:6px;height:6px;border-radius:50%;background:${f==='habit'?'#fff':'var(--accent-habit)'};"></span>习惯
+          </button>
+          ${state.modules.train ? `<button class="f-pill ${f==='train'?'active-train':''}" onclick="toggleTrackFilter('train')">
+            <span style="width:6px;height:6px;border-radius:50%;background:${f==='train'?'#fff':'var(--accent-workout)'};"></span>训记
+          </button>` : ''}
+          ${state.modules.body ? `<button class="f-pill ${f==='body'?'active-body':''}" onclick="toggleTrackFilter('body')">
+            <span style="width:6px;height:6px;border-radius:50%;background:${f==='body'?'#fff':'var(--accent-med)'};"></span>体测
+          </button>` : ''}
+        </div>
+      </div>
+      <div class="cal-grid">
+        ${['一','二','三','四','五','六','日'].map(w => `<div class="cal-wd">${w}</div>`).join('')}
+        <div></div>
+        ${days.map(d => {
+          const info = state.trackDays[d];
+          const isFuture = d > 9;
+          const isSel = d === state.selectedTrackDay;
+          let bgStyle = '', subHtml = '<div class="cal-dots"></div>';
+
+          if (info && !isFuture) {
+            if (f === 'habit') {
+              const r = info.habitRatio || 0;
+              if (r >= 0.9) bgStyle = 'background:var(--heat-4);color:var(--text-on-accent);';
+              else if (r >= 0.65) bgStyle = 'background:var(--heat-3);color:var(--text-on-accent);';
+              else if (r > 0) bgStyle = 'background:var(--heat-2);';
+              subHtml = r > 0 ? `<span style="font-size:8.5px;opacity:.85;">${Math.round(r*100)}%</span>` : '<div class="cal-dots"></div>';
+            } else if (f === 'train') {
+              subHtml = info.train
+                ? `<span class="cal-mini-tag" style="background:var(--accent-workout-soft);color:var(--accent-workout);">${info.train.split}</span>`
+                : '<div class="cal-dots"></div>';
+            } else if (f === 'body') {
+              subHtml = info.body
+                ? `<span class="cal-mini-tag" style="background:var(--accent-med-soft);color:var(--accent-med);font-variant-numeric:tabular-nums;">${info.body.weight}</span>`
+                : '<div class="cal-dots"></div>';
+            } else {
+              subHtml = `<div class="cal-dots">
+                ${info.habitRatio > 0 ? '<span class="cal-dot" style="background:var(--accent-habit);"></span>' : ''}
+                ${state.modules.train && info.train ? '<span class="cal-dot" style="background:var(--accent-workout);"></span>' : ''}
+                ${state.modules.body && info.body ? '<span class="cal-dot" style="background:var(--accent-med);"></span>' : ''}
+              </div>`;
+            }
+          }
+          return `<button class="cal-day ${isSel ? 'selected' : ''} ${isFuture ? 'future' : ''}" style="${!isSel ? bgStyle : ''}" onclick="state.selectedTrackDay=${d};renderTrackScreen()">
+            <span>${d}</span>${subHtml}
+          </button>`;
+        }).join('')}
+      </div>
+    `;
+
+    // 3. Bottom Read-Only Day Snapshot (Zero edit controls!)
+    const d = state.selectedTrackDay;
+    const info = state.trackDays[d];
+    const weekdays = ['周一','周二','周三','周四','周五','周六','周日'];
+    const wd = info ? info.weekday : weekdays[(d) % 7];
+    const items = [];
+    if (info) {
+      if (info.habitsDone && info.habitsDone.length) {
+        const filteredHabits = state.modules.train ? info.habitsDone : info.habitsDone.filter(n => n !== '力量训练');
+        if (filteredHabits.length) items.push({ icon: '✓', color: 'var(--accent-habit)', title: `完成习惯 ${filteredHabits.length} 项`, sub: filteredHabits.join(' · '), detail: `当日已完成：${filteredHabits.join('、')}` });
+      }
+      if (info.water > 0 || info.med) {
+        items.push({ icon: '💧', color: 'var(--accent-water)', title: `饮水 ${info.water} ml`, sub: info.med ? `用药 ${info.med}` : '', detail: `累计饮水 ${info.water} ml${info.med ? '；用药完成 ' + info.med : ''}` });
+      }
+      if (state.modules.train && info.train) {
+        items.push({ icon: info.train.split, color: 'var(--accent-workout)', title: info.train.title, sub: info.train.detail, detail: `${info.train.title}（${info.train.detail}）` });
+      }
+      if (state.modules.body && info.body) {
+        items.push({ icon: '⚖', color: 'var(--accent-med)', title: `体重 ${info.body.weight} kg · 体脂 ${info.body.fat}%`, sub: info.body.source, detail: `体重 ${info.body.weight} kg，体脂率 ${info.body.fat}%，瘦体重 ${calcLean(info.body.weight, info.body.fat)} kg（来源：${info.body.source}）` });
+      }
+    }
+
+    document.getElementById('trackSnapshotCard').innerHTML = `
+      <strong style="font-size:14.5px;">12 月 ${d} 日 · ${wd}</strong>
+      ${items.length ? items.map((it, idx) => `
+        <div class="snap-row row-new" onclick="openTrackReadOnlyItem(${d}, ${idx})">
+          <div style="min-width:0;">
+            <div style="font-weight:800;color:var(--text-primary);">${it.title}</div>
+            ${it.sub ? `<div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">${it.sub}</div>` : ''}
+          </div>
+          <span style="font-size:12px;color:var(--text-muted);font-weight:800;">›</span>
+        </div>
+      `).join('') : `<div class="empty-snap">这一天还没有留下记录</div>`}
+    `;
+    window._lastTrackItems = items;
+  }
+
+  function toggleTrackFilter(dim) {
+    state.trackFilter = state.trackFilter === dim ? 'all' : dim;
+    renderTrackScreen();
+  }
+  function openTrackReadOnlyItem(day, idx) {
+    const it = window._lastTrackItems[idx];
+    if (!it) return;
+    document.getElementById('readOnlyDetailBody').innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:15.5px;">12 月 ${day} 日 · ${it.title}</strong>
+        <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('readOnlyDetailBackdrop')">关闭</button>
+      </div>
+      <div style="background:var(--bg-canvas);padding:13px;border-radius:16px;font-size:13px;line-height:1.65;color:var(--text-primary);">
+        ${it.detail}
+      </div>
+    `;
+    document.getElementById('readOnlyDetailBackdrop').classList.add('show');
+  }
+
+  /* ==================== + 新建 TWO-STEP FLOW (WITH LIVE MINI PREVIEW) ==================== */
+  function openCreateTypeSheet() {
+    const body = document.getElementById('createTypeBody');
+    const hasLink = state.habits.some(h => h.preset === 'WORKOUT_LINK');
+    body.innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:16px;">新建习惯</strong>
+        <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('createTypeBackdrop')">取消</button>
+      </div>
+      <div style="font-size:11px;font-weight:800;color:var(--text-muted);margin-top:2px;">基础习惯</div>
+      <div class="type-opt" onclick="openCreateConfig('BOOL')">
+        <div><strong style="font-size:13.5px;">是非打卡</strong><div style="font-size:11px;color:var(--text-secondary);">每日 / 每周 X 次 / 指定星期 / 间隔天数</div></div>
+        <span style="color:var(--accent-habit);font-weight:800;">›</span>
+      </div>
+      <div class="type-opt" onclick="openCreateConfig('NUM')">
+        <div><strong style="font-size:13.5px;">数值目标</strong><div style="font-size:11px;color:var(--text-secondary);">支持「至少达到」与「不超过」</div></div>
+        <span style="color:var(--accent-med);font-weight:800;">›</span>
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:var(--text-muted);margin-top:4px;">专属组件（单例）</div>
+      <div class="type-opt" onclick="openCreateConfig('WATER')">
+        <div><strong style="font-size:13.5px;">每日喝水</strong><div style="font-size:11px;color:var(--text-secondary);">预设杯量与水位进度</div></div>
+        <span class="src-pill" style="color:var(--accent-water);">${state.hasWaterWidget ? '已添加 · 编辑' : '添加'}</span>
+      </div>
+      <div class="type-opt" onclick="openCreateConfig('MED')">
+        <div><strong style="font-size:13.5px;">定时用药 / 补剂</strong><div style="font-size:11px;color:var(--text-secondary);">多时段同点合并勾选与疗程归档</div></div>
+        <span class="src-pill" style="color:var(--accent-med);">${state.hasMedWidget ? '已添加 · 编辑' : '添加'}</span>
+      </div>
+      ${state.modules.train ? `
+      <div class="type-opt" onclick="openCreateConfig('LINK')">
+        <div><strong style="font-size:13.5px;">训记联动</strong><div style="font-size:11px;color:var(--text-secondary);">完成训练自动打卡并轮换推荐模板</div></div>
+        <span class="src-pill" style="color:var(--accent-workout);">${hasLink ? '已添加 · 编辑' : '添加'}</span>
+      </div>` : ''}
+    `;
+    document.getElementById('createTypeBackdrop').classList.add('show');
+  }
+
+  function openCreateConfig(type) {
+    closeSheet('createTypeBackdrop');
+    const latestW = state.bodyLogs[state.bodyLogs.length - 1]?.weight || 70;
+    const recWater = Math.round((latestW * 33) / 50) * 50;
+    if (type === 'BOOL') state.draft = { type, name: '冥想 10 分钟', freq: '每天', reminderCopy: '深呼吸，放松 10 分钟' };
+    if (type === 'NUM') state.draft = { type, name: '背单词', unit: '个', direction: 'AT_LEAST', target: 30, step: 10, pinHome: true };
+    if (type === 'WATER') state.draft = { type, target: state.hasWaterWidget ? state.waterTarget : recWater, recWater, steps: [...state.waterSteps], interval: '每 2 小时' };
+    if (type === 'MED') state.draft = { type, planTime: '21:30', scene: '睡前', items: '镁 1片 + 褪黑素 1粒', course: '长期每日' };
+    if (type === 'LINK') state.draft = { type, weekly: 3, scope: '任意训练', rotate: true };
+    renderCreateConfig();
+    document.getElementById('createConfigBackdrop').classList.add('show');
+  }
+
+  function renderCreateConfig() {
+    const d = state.draft;
+    const body = document.getElementById('createConfigBody');
+    let previewHtml = '', formHtml = '', title = '';
+
+    if (d.type === 'BOOL') {
+      title = '配置是非打卡';
+      previewHtml = `
+        <div class="card" style="padding:10px 12px;">
+          <div class="matrix-row">
+            <div><div class="habit-name">${d.name || '新习惯'}</div><div class="habit-meta">${d.freq}</div></div>
+            <div style="display:flex;gap:5px;">
+              <span class="cell done" style="width:24px;height:24px;border-radius:8px;">${checkSvg(10)}</span>
+              <span class="cell today-todo" style="width:24px;height:24px;border-radius:8px;">+</span>
+            </div>
+          </div>
+        </div>`;
+      formHtml = `
+        <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">习惯名称</div>
+          <input class="set-input" style="text-align:left;padding:8px 10px;" value="${d.name}" oninput="state.draft.name=this.value;renderCreateConfig()" /></div>
+        <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:5px;">频率</div>
+          <div class="chip-row">${['每天','每周 3 次','指定星期','每隔 2 天'].map(f => `<button class="chip ${d.freq===f?'active-habit':''}" onclick="state.draft.freq='${f}';renderCreateConfig()">${f}</button>`).join('')}</div></div>
+        <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">提醒文案</div>
+          <input class="set-input" style="text-align:left;padding:8px 10px;" value="${d.reminderCopy}" oninput="state.draft.reminderCopy=this.value" /></div>`;
+    } else if (d.type === 'NUM') {
+      title = '配置数值目标';
+      previewHtml = d.pinHome
+        ? `<div class="card" style="padding:10px 12px;"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;"><span>${d.name || '数值习惯'}</span><span style="color:var(--accent-habit);">0 / ${d.target} ${d.unit} (${d.direction==='AT_MOST'?'不超过':'至少'})</span></div><div style="margin-top:7px;display:flex;justify-content:flex-end;"><span class="btn btn-habit" style="padding:4px 10px;font-size:10.5px;">+${d.step} ${d.unit}</span></div></div>`
+        : `<div class="card" style="padding:10px 12px;"><div class="matrix-row"><div><div class="habit-name">${d.name || '数值习惯'}</div><div class="habit-meta">${d.direction==='AT_MOST'?'不超过':'至少达到'} ${d.target} ${d.unit}</div></div><span class="cell today-todo" style="width:26px;height:26px;">+</span></div></div>`;
+      formHtml = `
+        <div style="display:grid;grid-template-columns:1.4fr 0.6fr;gap:8px;">
+          <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">名称</div><input class="set-input" style="text-align:left;padding:8px 10px;" value="${d.name}" oninput="state.draft.name=this.value;renderCreateConfig()" /></div>
+          <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">单位</div><input class="set-input" value="${d.unit}" oninput="state.draft.unit=this.value;renderCreateConfig()" /></div>
+        </div>
+        <div class="chip-row">
+          <button class="chip ${d.direction==='AT_LEAST'?'active-habit':''}" onclick="state.draft.direction='AT_LEAST';renderCreateConfig()">至少达到</button>
+          <button class="chip ${d.direction==='AT_MOST'?'active':''}" onclick="state.draft.direction='AT_MOST';renderCreateConfig()">不超过</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">目标值</div><input class="set-input" type="number" value="${d.target}" oninput="state.draft.target=Number(this.value)||1;renderCreateConfig()" /></div>
+          <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">快捷步进</div><input class="set-input" type="number" value="${d.step}" oninput="state.draft.step=Number(this.value)||1;renderCreateConfig()" /></div>
+        </div>
+        <div class="switch-row">
+          <span style="font-size:12.5px;font-weight:800;">在首页展开为快捷卡片</span>
+          <button class="toggle ${d.pinHome?'on':''}" onclick="state.draft.pinHome=!state.draft.pinHome;renderCreateConfig()"></button>
+        </div>`;
+    } else if (d.type === 'WATER') {
+      title = '配置每日喝水';
+      previewHtml = `
+        <div class="card" style="padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;"><span>每日喝水</span><span style="color:var(--accent-water);">0 / ${d.target} ml</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px;">
+            <span class="btn" style="padding:5px 0;font-size:11px;background:var(--accent-water-soft);color:var(--accent-water);">+${d.steps[0]}</span>
+            <span class="btn btn-water" style="padding:5px 0;font-size:11px;">+${d.steps[1]} ml</span>
+            <span class="btn btn-muted" style="padding:5px 0;font-size:11px;">+${d.steps[2]}</span>
+          </div>
+        </div>`;
+      formHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:11.5px;color:var(--text-secondary);">每日目标 (ml) · 体重参考 ${d.recWater} ml</span>
+          <input class="set-input" style="width:92px;" type="number" step="50" value="${d.target}" oninput="state.draft.target=Number(this.value)||2000;renderCreateConfig()" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;">
+          <div><div style="font-size:10px;color:var(--text-secondary);margin-bottom:3px;">杯量 1</div><input class="set-input" type="number" value="${d.steps[0]}" oninput="state.draft.steps[0]=Number(this.value)||200;renderCreateConfig()" /></div>
+          <div><div style="font-size:10px;color:var(--text-secondary);margin-bottom:3px;">杯量 2</div><input class="set-input" type="number" value="${d.steps[1]}" oninput="state.draft.steps[1]=Number(this.value)||300;renderCreateConfig()" /></div>
+          <div><div style="font-size:10px;color:var(--text-secondary);margin-bottom:3px;">杯量 3</div><input class="set-input" type="number" value="${d.steps[2]}" oninput="state.draft.steps[2]=Number(this.value)||500;renderCreateConfig()" /></div>
+        </div>`;
+    } else if (d.type === 'MED') {
+      title = '配置定时用药 / 补剂';
+      previewHtml = `
+        <div class="card" style="padding:10px 12px;">
+          <div class="med-slot due" style="margin-top:0;">
+            <div style="display:flex;align-items:center;gap:6px;"><span class="med-plan-time">${d.planTime}</span><span class="med-scene">${d.scene}</span><span style="font-size:12px;font-weight:700;">${d.items || '药名'}</span></div>
+            <span class="med-action-btn" style="background:var(--accent-workout);color:var(--text-on-accent);">服药</span>
+          </div>
+        </div>`;
+      formHtml = `
+        <div class="chip-row">${['饭前','饭后','随餐','睡前'].map(sc => `<button class="chip ${d.scene===sc?'active':''}" onclick="state.draft.scene='${sc}';renderCreateConfig()">${sc}</button>`).join('')}</div>
+        <div style="display:grid;grid-template-columns:0.8fr 1.6fr;gap:8px;">
+          <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">计划时间</div><input class="set-input" value="${d.planTime}" oninput="state.draft.planTime=this.value;renderCreateConfig()" /></div>
+          <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">同时间点合并药物</div><input class="set-input" style="text-align:left;padding:8px 10px;" value="${d.items}" oninput="state.draft.items=this.value;renderCreateConfig()" /></div>
+        </div>
+        <div class="chip-row">${['长期每日','7天疗程自动归档','14天疗程自动归档'].map(c => `<button class="chip ${d.course===c?'active-habit':''}" onclick="state.draft.course='${c}';renderCreateConfig()">${c}</button>`).join('')}</div>`;
+    } else if (d.type === 'LINK') {
+      title = '配置训记联动';
+      previewHtml = `
+        <div class="card" style="padding:10px 12px;">
+          <div class="matrix-row"><div><div class="habit-name">力量训练</div><div class="habit-meta">每周 ${d.weekly} 次 · ${d.scope}</div></div><span class="cell today-todo" style="width:26px;height:26px;--cell-color:var(--accent-workout);">+</span></div>
+        </div>`;
+      formHtml = `
+        <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:5px;">每周目标次数</div>
+          <div class="chip-row">${[2,3,4,5].map(n => `<button class="chip ${d.weekly===n?'active':''}" onclick="state.draft.weekly=${n};renderCreateConfig()">每周 ${n} 次</button>`).join('')}</div></div>
+        <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:5px;">自动触发条件</div>
+          <div class="chip-row">${['任意训练','仅推/拉/腿模板'].map(sc => `<button class="chip ${d.scope===sc?'active-habit':''}" onclick="state.draft.scope='${sc}';renderCreateConfig()">${sc}</button>`).join('')}</div></div>
+        <div class="switch-row">
+          <span style="font-size:12.5px;font-weight:800;">自动轮换推荐模板</span>
+          <button class="toggle ${d.rotate?'on':''}" onclick="state.draft.rotate=!state.draft.rotate;renderCreateConfig()"></button>
+        </div>`;
+    }
+
+    body.innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:16px;">${title}</strong>
+        <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('createConfigBackdrop')">取消</button>
+      </div>
+      <div class="preview-stage">${previewHtml}</div>
+      ${formHtml}
+      <button class="btn btn-habit" style="width:100%;padding:11px;margin-top:4px;" onclick="saveCreateConfig()">保存</button>
+    `;
+  }
+
+  function saveCreateConfig() {
+    const d = state.draft;
+    if (d.type === 'BOOL') {
+      state.habits.push({ id: 'h-' + Date.now(), name: d.name || '新习惯', preset: 'STANDARD_BOOL', color: 'var(--accent-habit)', meta: d.freq, days: { 9: 'today_todo' } });
+    } else if (d.type === 'NUM') {
+      if (d.pinHome) state.pinnedNumHabits.push({ name: d.name || '数值目标', unit: d.unit, direction: d.direction, target: d.target, step: d.step, val: 0 });
+      else state.habits.push({ id: 'h-' + Date.now(), name: d.name || '数值目标', preset: 'STANDARD_NUM', color: 'var(--accent-med)', meta: `${d.direction==='AT_MOST'?'不超过':'至少'} ${d.target}${d.unit}`, days: { 9: 'today_todo' } });
+    } else if (d.type === 'WATER') {
+      state.hasWaterWidget = true; state.waterTarget = d.target; state.waterSteps = [...d.steps];
+    } else if (d.type === 'MED') {
+      state.hasMedWidget = true;
+      state.medSlots.push({ id: Date.now(), planTime: d.planTime, scene: d.scene, items: d.items, done: false, due: false, actualTime: '' });
+    } else if (d.type === 'LINK') {
+      const existing = state.habits.find(h => h.preset === 'WORKOUT_LINK');
+      if (existing) existing.meta = `每周 ${d.weekly} 次`;
+    }
+    closeSheet('createConfigBackdrop');
+    renderHabitsScreen();
+    showToast('已保存');
+  }
+
+  /* ==================== SETTINGS & ONBOARDING ==================== */
+  function openOnboarding() {
+    document.getElementById('obTrainToggle').classList.toggle('on', state.modules.train);
+    document.getElementById('obBodyToggle').classList.toggle('on', state.modules.body);
+    document.getElementById('onboardingBackdrop').classList.add('show');
+  }
+
+  function openSettings() {
+    renderSettingsSheet();
+    document.getElementById('settingsBackdrop').classList.add('show');
+  }
+
+  function renderSettingsSheet() {
+    document.getElementById('settingsSheetBody').innerHTML = `
+      <div class="top-row">
+        <strong style="font-size:16px;">设置</strong>
+        <button class="btn btn-muted" style="padding:5px 10px;" onclick="closeSheet('settingsBackdrop')">完成</button>
+      </div>
+      <div style="font-size:11px;font-weight:800;color:var(--text-muted);">外观</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn ${state.mode==='light'?'btn-habit':'btn-muted'}" onclick="setMode('light');renderSettingsSheet()">☀️ 暖浅色</button>
+        <button class="btn ${state.mode==='dark'?'btn-habit':'btn-muted'}" onclick="setMode('dark');renderSettingsSheet()">🌙 暖深色</button>
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:var(--text-muted);margin-top:4px;">模块按需开关（关闭仅隐藏，数据保留）</div>
+      <div class="switch-row">
+        <span style="font-size:13px;font-weight:800;">日常习惯</span>
+        <button class="toggle on locked"></button>
+      </div>
+      <div class="switch-row">
+        <span style="font-size:13px;font-weight:800;">力量训练（训记）</span>
+        <button class="toggle ${state.modules.train?'on':''}" onclick="toggleModule('train');renderSettingsSheet()"></button>
+      </div>
+      <div class="switch-row">
+        <span style="font-size:13px;font-weight:800;">身体数据</span>
+        <button class="toggle ${state.modules.body?'on':''}" onclick="toggleModule('body');renderSettingsSheet()"></button>
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:var(--text-muted);margin-top:4px;">个人档案</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:3px;">身高 (cm)</div>
+          <input class="set-input" type="number" value="${state.profile.heightCm}" onchange="state.profile.heightCm=Number(this.value)||176;renderBodyScreen()" /></div>
+        <div><div style="font-size:11px;color:var(--text-secondary);margin-bottom:3px;">目标体重 (kg)</div>
+          <input class="set-input" type="number" step="0.5" value="${state.profile.targetWeight}" onchange="state.profile.targetWeight=Number(this.value)||70;renderBodyScreen()" /></div>
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:var(--text-muted);margin-top:4px;">数据与备份</div>
+      <div class="switch-row" style="cursor:pointer;" onclick="showToast('选择 Loop .db 文件导入')">
+        <span style="font-size:13px;font-weight:700;">导入原版 Loop (.db)</span><span style="color:var(--text-muted);">›</span>
+      </div>
+      <div class="switch-row" style="cursor:pointer;" onclick="showToast('已导出全量 .looplog.zip')">
+        <span style="font-size:13px;font-weight:700;">导出全量备份 (.looplog.zip)</span><span style="color:var(--text-muted);">›</span>
+      </div>
+    `;
+  }
+
+  function toggleModule(mod) {
+    state.modules[mod] = !state.modules[mod];
+    document.getElementById('obTrainToggle').classList.toggle('on', state.modules.train);
+    document.getElementById('obBodyToggle').classList.toggle('on', state.modules.body);
+    renderBottomNav();
+    const visibleIds = getVisibleTabs().map(t => t.id);
+    if (!visibleIds.includes(state.tab)) switchTab('habits');
+    else {
+      if (state.tab === 'habits') renderHabitsScreen();
+      if (state.tab === 'track') renderTrackScreen();
+    }
+    showToast(`${mod === 'train' ? '力量训练' : '身体数据'}已${state.modules[mod] ? '开启' : '隐藏（历史数据已保留）'}`);
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.getElementById('phone').dataset.mode = mode;
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.val === mode));
+  }
+  document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.val)));
+
+  // Init
+  renderBottomNav();
+  renderHabitsScreen();
+  renderTrainScreen();
+  renderBodyScreen();
+  renderTrackScreen();
+  setMode('light');
+</script>
+</body>
+</html>

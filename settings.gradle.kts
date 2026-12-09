@@ -8,10 +8,10 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        mavenCentral()
     }
 }
 
-include(":uhabits-android", ":uhabits-core")
 dependencyResolutionManagement {
     @Suppress("UnstableApiUsage")
     repositories {
@@ -29,4 +29,10 @@ dependencyResolutionManagement {
     }
 }
 
-include(":uhabits-android", ":uhabits-core")
+include(
+    ":uhabits-core",
+    ":uhabits-android",
+    ":design-system",
+    ":workout-core",
+    ":looplog-android"
+)

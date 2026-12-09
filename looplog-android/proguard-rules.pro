@@ -1,0 +1,1 @@
+# LoopLog ProGuard rules

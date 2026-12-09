@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="980" viewBox="0 0 960 980">
+  <defs>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#4A3A2A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="darkShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#000000" flood-opacity="0.32"/>
+    </filter>
+    <filter id="phoneShadow" x="-8%" y="-5%" width="116%" height="112%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="clipLeftPhone">
+      <rect x="60" y="96" width="390" height="844" rx="40"/>
+    </clipPath>
+    <clipPath id="clipRightPhone">
+      <rect x="510" y="96" width="390" height="844" rx="40"/>
+    </clipPath>
+  </defs>
+
+  <rect id="Canvas_Background" width="960" height="980" fill="#231F1C"/>
+
+  <g id="Board_Header">
+    <text x="60" y="44" fill="#F6F0E8" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">03 / 实时训练页（Live Workout）— 和蔼圆润 · 浅色 / 深色画板</text>
+    <text x="60" y="68" fill="#B3A69B" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">自动带入上次成绩 · 单手大触控区打勾弹跳 · 悬浮组间倒计时条滑入 · 完成自动联动打卡习惯</text>
+  </g>
+
+  <!-- ==================== LEFT: WARM LIGHT ==================== -->
+  <g id="Frame_WarmLight_LiveWorkout" filter="url(#phoneShadow)">
+    <rect x="60" y="96" width="390" height="844" rx="40" fill="#FBF8F3"/>
+    <g clip-path="url(#clipLeftPhone)">
+      <g id="Light_SessionHeader">
+        <rect x="78" y="132" width="36" height="36" rx="18" fill="#FFFFFF"/>
+        <path d="M92 146 L96 151 L100 146" fill="none" stroke="#2F2925" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="126" y="148" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="16" font-weight="800">推日 · 胸 / 肩 / 三头</text>
+        <text x="126" y="166" fill="#E8835C" font-family="Nunito, PingFang SC, sans-serif" font-size="12" font-weight="800">34:18</text>
+        <rect x="364" y="132" width="68" height="36" rx="18" fill="#5B9A8B"/>
+        <text x="398" y="155" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, sans-serif" font-size="13" font-weight="700">完成</text>
+      </g>
+
+      <g id="Light_Exercise1" filter="url(#softShadow)">
+        <rect x="78" y="190" width="354" height="262" rx="24" fill="#FFFFFF"/>
+        <text x="98" y="220" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="16" font-weight="800">1. 平板杠铃卧推</text>
+        <rect x="234" y="204" width="44" height="22" rx="11" fill="#FCECE5"/>
+        <text x="256" y="219" text-anchor="middle" fill="#D96E45" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">胸部</text>
+        <text x="412" y="220" text-anchor="end" fill="#A69B92" font-family="Nunito, PingFang SC, sans-serif" font-size="11">⏱ 休 90s</text>
+
+        <text x="106" y="246" text-anchor="middle" fill="#A69B92" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">组</text>
+        <text x="166" y="246" text-anchor="middle" fill="#A69B92" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">上次成绩</text>
+        <text x="246" y="246" text-anchor="middle" fill="#A69B92" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">重量 kg</text>
+        <text x="316" y="246" text-anchor="middle" fill="#A69B92" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">次数</text>
+        <text x="388" y="246" text-anchor="middle" fill="#A69B92" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">完成</text>
+
+        <rect x="90" y="256" width="330" height="40" rx="14" fill="#E5F2EE"/>
+        <text x="106" y="281" text-anchor="middle" fill="#467C6F" font-family="Nunito, sans-serif" font-size="13" font-weight="800">1</text>
+        <text x="166" y="280" text-anchor="middle" fill="#7A948D" font-family="Nunito, sans-serif" font-size="12">75 × 10</text>
+        <rect x="216" y="263" width="60" height="26" rx="10" fill="#FFFFFF"/>
+        <text x="246" y="280" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">75</text>
+        <rect x="288" y="263" width="56" height="26" rx="10" fill="#FFFFFF"/>
+        <text x="316" y="280" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">10</text>
+        <rect x="366" y="262" width="44" height="28" rx="14" fill="#5B9A8B"/>
+        <path d="M382 276 L386.5 280.5 L394 272" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="90" y="304" width="330" height="40" rx="14" fill="#E5F2EE"/>
+        <text x="106" y="329" text-anchor="middle" fill="#467C6F" font-family="Nunito, sans-serif" font-size="13" font-weight="800">2</text>
+        <text x="166" y="328" text-anchor="middle" fill="#7A948D" font-family="Nunito, sans-serif" font-size="12">80 × 8</text>
+        <rect x="216" y="311" width="60" height="26" rx="10" fill="#FFFFFF"/>
+        <text x="246" y="328" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">80</text>
+        <rect x="288" y="311" width="56" height="26" rx="10" fill="#FFFFFF"/>
+        <text x="316" y="328" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">8</text>
+        <rect x="366" y="310" width="44" height="28" rx="14" fill="#5B9A8B"/>
+        <path d="M382 324 L386.5 328.5 L394 320" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="90" y="352" width="330" height="40" rx="14" fill="#FBF8F3"/>
+        <text x="106" y="377" text-anchor="middle" fill="#7A7068" font-family="Nunito, sans-serif" font-size="13" font-weight="800">3</text>
+        <text x="166" y="376" text-anchor="middle" fill="#A69B92" font-family="Nunito, sans-serif" font-size="12">80 × 8</text>
+        <rect x="216" y="359" width="60" height="26" rx="10" fill="#FFFFFF" stroke="#E8835C" stroke-width="1.5"/>
+        <text x="246" y="376" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">80</text>
+        <rect x="288" y="359" width="56" height="26" rx="10" fill="#FFFFFF" stroke="#EAE2D7" stroke-width="1"/>
+        <text x="316" y="376" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">8</text>
+        <rect x="366" y="358" width="44" height="28" rx="14" fill="#F4EFE6"/>
+        <path d="M382 372 L386.5 376.5 L394 368" fill="none" stroke="#B5AAA0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="98" y="406" width="314" height="32" rx="16" fill="#F4EFE6"/>
+        <text x="255" y="426" text-anchor="middle" fill="#6B5F56" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700">+ 添加一组</text>
+      </g>
+
+      <g id="Light_Exercise2" filter="url(#softShadow)">
+        <rect x="78" y="468" width="354" height="176" rx="24" fill="#FFFFFF"/>
+        <text x="98" y="498" fill="#2F2925" font-family="PingFang SC, sans-serif" font-size="16" font-weight="800">2. 上斜哑铃卧推</text>
+        <rect x="234" y="482" width="44" height="22" rx="11" fill="#FCECE5"/>
+        <text x="256" y="497" text-anchor="middle" fill="#D96E45" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">胸部</text>
+        <text x="412" y="498" text-anchor="end" fill="#A69B92" font-family="Nunito, PingFang SC, sans-serif" font-size="11">⏱ 休 75s</text>
+
+        <rect x="90" y="518" width="330" height="40" rx="14" fill="#FBF8F3"/>
+        <text x="106" y="543" text-anchor="middle" fill="#7A7068" font-family="Nunito, sans-serif" font-size="13" font-weight="800">1</text>
+        <text x="166" y="542" text-anchor="middle" fill="#A69B92" font-family="Nunito, sans-serif" font-size="12">26 × 10</text>
+        <rect x="216" y="525" width="60" height="26" rx="10" fill="#FFFFFF" stroke="#EAE2D7" stroke-width="1"/>
+        <text x="246" y="542" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">26</text>
+        <rect x="288" y="525" width="56" height="26" rx="10" fill="#FFFFFF" stroke="#EAE2D7" stroke-width="1"/>
+        <text x="316" y="542" text-anchor="middle" fill="#2F2925" font-family="Nunito, sans-serif" font-size="13" font-weight="800">10</text>
+        <rect x="366" y="524" width="44" height="28" rx="14" fill="#F4EFE6"/>
+        <path d="M382 538 L386.5 542.5 L394 534" fill="none" stroke="#B5AAA0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="98" y="574" width="314" height="32" rx="16" fill="#F4EFE6"/>
+        <text x="255" y="594" text-anchor="middle" fill="#6B5F56" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700">+ 添加一组</text>
+      </g>
+
+      <rect x="130" y="666" width="250" height="44" rx="22" fill="#FCECE5"/>
+      <text x="255" y="693" text-anchor="middle" fill="#D96E45" font-family="PingFang SC, sans-serif" font-size="14" font-weight="800">+ 从动作库添加动作</text>
+
+      <g id="Light_RestTimerBar" filter="url(#softShadow)">
+        <rect x="78" y="832" width="354" height="76" rx="28" fill="#342E2A"/>
+        <rect x="96" y="844" width="318" height="5" rx="2.5" fill="#4E453F"/>
+        <rect x="96" y="844" width="210" height="5" rx="2.5" fill="#E8835C"/>
+        <text x="98" y="874" fill="#C9BEB3" font-family="PingFang SC, sans-serif" font-size="11">组间休息</text>
+        <text x="98" y="896" fill="#FFFFFF" font-family="Nunito, sans-serif" font-size="22" font-weight="800">01:02</text>
+        <rect x="218" y="864" width="52" height="30" rx="15" fill="#4E453F"/>
+        <text x="244" y="883" text-anchor="middle" fill="#FFFFFF" font-family="Nunito, sans-serif" font-size="12" font-weight="700">-15s</text>
+        <rect x="278" y="864" width="52" height="30" rx="15" fill="#4E453F"/>
+        <text x="304" y="883" text-anchor="middle" fill="#FFFFFF" font-family="Nunito, sans-serif" font-size="12" font-weight="700">+15s</text>
+        <rect x="338" y="864" width="76" height="30" rx="15" fill="#E8835C"/>
+        <text x="376" y="883" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700">跳过</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== RIGHT: WARM DARK ==================== -->
+  <g id="Frame_WarmDark_LiveWorkout" filter="url(#phoneShadow)">
+    <rect x="510" y="96" width="390" height="844" rx="40" fill="#1C1815"/>
+    <g clip-path="url(#clipRightPhone)">
+      <g id="Dark_SessionHeader">
+        <rect x="528" y="132" width="36" height="36" rx="18" fill="#27221E"/>
+        <path d="M542 146 L546 151 L550 146" fill="none" stroke="#F6F0E8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="576" y="148" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="16" font-weight="800">推日 · 胸 / 肩 / 三头</text>
+        <text x="576" y="166" fill="#F29D7A" font-family="Nunito, PingFang SC, sans-serif" font-size="12" font-weight="800">34:18</text>
+        <rect x="814" y="132" width="68" height="36" rx="18" fill="#7AC4B2"/>
+        <text x="848" y="155" text-anchor="middle" fill="#1C1815" font-family="PingFang SC, sans-serif" font-size="13" font-weight="800">完成</text>
+      </g>
+
+      <g id="Dark_Exercise1" filter="url(#darkShadow)">
+        <rect x="528" y="190" width="354" height="262" rx="24" fill="#27221E"/>
+        <text x="548" y="220" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="16" font-weight="800">1. 平板杠铃卧推</text>
+        <rect x="684" y="204" width="44" height="22" rx="11" fill="#3D2921"/>
+        <text x="706" y="219" text-anchor="middle" fill="#F29D7A" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">胸部</text>
+        <text x="862" y="220" text-anchor="end" fill="#B3A69B" font-family="Nunito, PingFang SC, sans-serif" font-size="11">⏱ 休 90s</text>
+
+        <text x="556" y="246" text-anchor="middle" fill="#7D7269" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">组</text>
+        <text x="616" y="246" text-anchor="middle" fill="#7D7269" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">上次成绩</text>
+        <text x="696" y="246" text-anchor="middle" fill="#7D7269" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">重量 kg</text>
+        <text x="766" y="246" text-anchor="middle" fill="#7D7269" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">次数</text>
+        <text x="838" y="246" text-anchor="middle" fill="#7D7269" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">完成</text>
+
+        <rect x="540" y="256" width="330" height="40" rx="14" fill="#223631"/>
+        <text x="556" y="281" text-anchor="middle" fill="#7AC4B2" font-family="Nunito, sans-serif" font-size="13" font-weight="800">1</text>
+        <text x="616" y="280" text-anchor="middle" fill="#9BBFB5" font-family="Nunito, sans-serif" font-size="12">75 × 10</text>
+        <rect x="666" y="263" width="60" height="26" rx="10" fill="#1C1815"/>
+        <text x="696" y="280" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">75</text>
+        <rect x="738" y="263" width="56" height="26" rx="10" fill="#1C1815"/>
+        <text x="766" y="280" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">10</text>
+        <rect x="816" y="262" width="44" height="28" rx="14" fill="#7AC4B2"/>
+        <path d="M832 276 L836.5 280.5 L844 272" fill="none" stroke="#1C1815" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="540" y="304" width="330" height="40" rx="14" fill="#223631"/>
+        <text x="556" y="329" text-anchor="middle" fill="#7AC4B2" font-family="Nunito, sans-serif" font-size="13" font-weight="800">2</text>
+        <text x="616" y="328" text-anchor="middle" fill="#9BBFB5" font-family="Nunito, sans-serif" font-size="12">80 × 8</text>
+        <rect x="666" y="311" width="60" height="26" rx="10" fill="#1C1815"/>
+        <text x="696" y="328" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">80</text>
+        <rect x="738" y="311" width="56" height="26" rx="10" fill="#1C1815"/>
+        <text x="766" y="328" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">8</text>
+        <rect x="816" y="310" width="44" height="28" rx="14" fill="#7AC4B2"/>
+        <path d="M832 324 L836.5 328.5 L844 320" fill="none" stroke="#1C1815" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="540" y="352" width="330" height="40" rx="14" fill="#332C27"/>
+        <text x="556" y="377" text-anchor="middle" fill="#B3A69B" font-family="Nunito, sans-serif" font-size="13" font-weight="800">3</text>
+        <text x="616" y="376" text-anchor="middle" fill="#9B8E83" font-family="Nunito, sans-serif" font-size="12">80 × 8</text>
+        <rect x="666" y="359" width="60" height="26" rx="10" fill="#1C1815" stroke="#F29D7A" stroke-width="1.5"/>
+        <text x="696" y="376" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">80</text>
+        <rect x="738" y="359" width="56" height="26" rx="10" fill="#1C1815" stroke="#3A332D" stroke-width="1"/>
+        <text x="766" y="376" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">8</text>
+        <rect x="816" y="358" width="44" height="28" rx="14" fill="#3F3731"/>
+        <path d="M832 372 L836.5 376.5 L844 368" fill="none" stroke="#8C7E73" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="548" y="406" width="314" height="32" rx="16" fill="#332C27"/>
+        <text x="705" y="426" text-anchor="middle" fill="#E3D7CB" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700">+ 添加一组</text>
+      </g>
+
+      <g id="Dark_Exercise2" filter="url(#darkShadow)">
+        <rect x="528" y="468" width="354" height="176" rx="24" fill="#27221E"/>
+        <text x="548" y="498" fill="#F6F0E8" font-family="PingFang SC, sans-serif" font-size="16" font-weight="800">2. 上斜哑铃卧推</text>
+        <rect x="684" y="482" width="44" height="22" rx="11" fill="#3D2921"/>
+        <text x="706" y="497" text-anchor="middle" fill="#F29D7A" font-family="PingFang SC, sans-serif" font-size="10" font-weight="700">胸部</text>
+        <text x="862" y="498" text-anchor="end" fill="#B3A69B" font-family="Nunito, PingFang SC, sans-serif" font-size="11">⏱ 休 75s</text>
+
+        <rect x="540" y="518" width="330" height="40" rx="14" fill="#332C27"/>
+        <text x="556" y="543" text-anchor="middle" fill="#B3A69B" font-family="Nunito, sans-serif" font-size="13" font-weight="800">1</text>
+        <text x="616" y="542" text-anchor="middle" fill="#9B8E83" font-family="Nunito, sans-serif" font-size="12">26 × 10</text>
+        <rect x="666" y="525" width="60" height="26" rx="10" fill="#1C1815" stroke="#3A332D" stroke-width="1"/>
+        <text x="696" y="542" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">26</text>
+        <rect x="738" y="525" width="56" height="26" rx="10" fill="#1C1815" stroke="#3A332D" stroke-width="1"/>
+        <text x="766" y="542" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="13" font-weight="800">10</text>
+        <rect x="816" y="524" width="44" height="28" rx="14" fill="#3F3731"/>
+        <path d="M832 538 L836.5 542.5 L844 534" fill="none" stroke="#8C7E73" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <rect x="548" y="574" width="314" height="32" rx="16" fill="#332C27"/>
+        <text x="705" y="594" text-anchor="middle" fill="#E3D7CB" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700">+ 添加一组</text>
+      </g>
+
+      <rect x="580" y="666" width="250" height="44" rx="22" fill="#3D2921"/>
+      <text x="705" y="693" text-anchor="middle" fill="#F29D7A" font-family="PingFang SC, sans-serif" font-size="14" font-weight="800">+ 从动作库添加动作</text>
+
+      <g id="Dark_RestTimerBar" filter="url(#darkShadow)">
+        <rect x="528" y="832" width="354" height="76" rx="28" fill="#3F3731"/>
+        <rect x="546" y="844" width="318" height="5" rx="2.5" fill="#574D45"/>
+        <rect x="546" y="844" width="210" height="5" rx="2.5" fill="#F29D7A"/>
+        <text x="548" y="874" fill="#D5C8BD" font-family="PingFang SC, sans-serif" font-size="11">组间休息</text>
+        <text x="548" y="896" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="22" font-weight="800">01:02</text>
+        <rect x="668" y="864" width="52" height="30" rx="15" fill="#574D45"/>
+        <text x="694" y="883" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="12" font-weight="700">-15s</text>
+        <rect x="728" y="864" width="52" height="30" rx="15" fill="#574D45"/>
+        <text x="754" y="883" text-anchor="middle" fill="#F6F0E8" font-family="Nunito, sans-serif" font-size="12" font-weight="700">+15s</text>
+        <rect x="788" y="864" width="76" height="30" rx="15" fill="#F29D7A"/>
+        <text x="826" y="883" text-anchor="middle" fill="#1C1815" font-family="PingFang SC, sans-serif" font-size="12" font-weight="800">跳过</text>
+      </g>
+    </g>
+  </g>
+</svg>
