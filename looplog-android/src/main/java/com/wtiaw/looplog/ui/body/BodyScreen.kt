@@ -63,7 +63,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
-import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogSwipeActionContainer
 import com.wtiaw.looplog.designsystem.LoopLogTheme
@@ -739,29 +738,20 @@ private fun BodyHistoryRowItem(
             style = typography.numericBody,
             color = colors.textPrimary,
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (row.sourceLabel.isNotBlank()) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.surfaceMuted)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = row.sourceLabel,
-                        style = typography.caption,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                    )
-                }
+        if (row.sourceLabel.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.surfaceMuted)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = row.sourceLabel,
+                    style = typography.caption,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                )
             }
-            LoopLogMoreEditButton(
-                onClick = onEdit,
-                contentDescription = "编辑 ${row.dateLabel} 体测记录",
-            )
         }
     }
 }
@@ -798,19 +788,12 @@ private fun BodyCircumferenceCard(
                         )
                     }
                 }
-                if (circumference != null) {
-                    LoopLogMoreEditButton(
-                        onClick = onAddClick,
-                        contentDescription = "编辑身体围度",
-                    )
-                } else {
-                    LoopLogPillButton(
-                        text = "+ 记围度",
-                        onClick = onAddClick,
-                        style = LoopLogButtonStyle.MUTED,
-                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                    )
-                }
+                LoopLogPillButton(
+                    text = if (circumference != null) "更新围度" else "+ 记围度",
+                    onClick = onAddClick,
+                    style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                )
             }
 
             Row(

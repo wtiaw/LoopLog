@@ -37,7 +37,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
-import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogSwipeActionContainer
 import com.wtiaw.looplog.designsystem.LoopLogTheme
@@ -440,27 +439,18 @@ private fun TemplateCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    LoopLogMoreEditButton(
-                        onClick = onManage,
-                        contentDescription = "编辑模板 ${template.name}",
-                    )
-                    LoopLogPillButton(
-                        text = "开练",
-                        onClick = onStart,
-                        style = if (template.isRecommended) {
-                            LoopLogButtonStyle.PRIMARY
-                        } else {
-                            LoopLogButtonStyle.SOFT_OUTLINED
-                        },
-                        accentColor = colors.workout,
-                        softAccentColor = colors.workoutSoft,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    )
-                }
+                LoopLogPillButton(
+                    text = "开练",
+                    onClick = onStart,
+                    style = if (template.isRecommended) {
+                        LoopLogButtonStyle.PRIMARY
+                    } else {
+                        LoopLogButtonStyle.SOFT_OUTLINED
+                    },
+                    accentColor = colors.workout,
+                    softAccentColor = colors.workoutSoft,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                )
             }
 
             if (template.exerciseSummary.isNotBlank()) {

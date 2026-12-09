@@ -580,65 +580,6 @@ fun LoopLogPillButton(
 }
 
 /**
- * Unified subtle circular `···` edit/manage affordance placed consistently in the
- * top-right of every editable card or row across Habits, Train, and Body screens.
- */
-@Composable
-fun LoopLogMoreEditButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    contentDescription: String = "编辑",
-    containerColor: Color = LoopLogTheme.colors.surfaceMuted,
-    contentColor: Color = LoopLogTheme.colors.textSecondary,
-) {
-    val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val tapBounce = remember { Animatable(1f) }
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.90f else 1f,
-        animationSpec = LoopLogMotion.jellyCheckSpring(),
-        label = "MoreEditPressScale",
-    )
-    val scale = pressScale * tapBounce.value
-
-    Box(
-        modifier = modifier
-            .size(28.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = contentColor.copy(alpha = 0.25f)),
-                role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    scope.launch {
-                        tapBounce.snapTo(0.88f)
-                        tapBounce.animateTo(1f, animationSpec = LoopLogMotion.jellyCheckSpring())
-                    }
-                    onClick()
-                },
-            )
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.size(14.dp)) {
-            val r = 1.4.dp.toPx()
-            val cy = size.height / 2f
-            drawCircle(color = contentColor, radius = r, center = Offset(size.width * 0.22f, cy))
-            drawCircle(color = contentColor, radius = r, center = Offset(size.width * 0.50f, cy))
-            drawCircle(color = contentColor, radius = r, center = Offset(size.width * 0.78f, cy))
-        }
-    }
-}
-
-/**
  * Unified Warm Soft left-swipe-to-reveal container exposing primary "编辑" and
  * optional 2-tap-safe "删除" action pills on the right edge without blocking vertical scroll.
  */

@@ -72,7 +72,6 @@ import com.wtiaw.looplog.designsystem.LoopCheckCell
 import com.wtiaw.looplog.designsystem.LoopCheckState
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
-import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogMotion
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogSwipeActionContainer
@@ -158,7 +157,6 @@ fun HabitsHomeScreen(
                     WaterWidgetCard(
                         water = water,
                         onOpenLogs = { showWaterLogDrawer = true },
-                        onEditClick = { pendingCreateType = CreateHabitType.WATER },
                         onAddWater = callbacks.onAddWater,
                         onUndoWater = callbacks.onUndoWater,
                     )
@@ -341,7 +339,6 @@ fun HabitsHomeScreen(
 private fun WaterWidgetCard(
     water: WaterCardUi,
     onOpenLogs: () -> Unit,
-    onEditClick: () -> Unit,
     onAddWater: (Int) -> Unit,
     onUndoWater: () -> Unit,
 ) {
@@ -406,20 +403,11 @@ private fun WaterWidgetCard(
                             style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
                             color = colors.textPrimary,
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "$animatedMl / ${water.targetMl} ml ›",
-                                style = typography.numericBody,
-                                color = colors.water,
-                            )
-                            LoopLogMoreEditButton(
-                                onClick = onEditClick,
-                                contentDescription = "编辑每日喝水",
-                            )
-                        }
+                        Text(
+                            text = "$animatedMl / ${water.targetMl} ml ›",
+                            style = typography.numericBody,
+                            color = colors.water,
+                        )
                     }
                     WaterWaveProgressBar(
                         progress = progress,
@@ -578,10 +566,6 @@ private fun MedWidgetCard(
                             )
                         }
                     }
-                    LoopLogMoreEditButton(
-                        onClick = onManageClick,
-                        contentDescription = "编辑定时用药",
-                    )
                 }
             }
 
@@ -767,20 +751,11 @@ private fun PinnedNumericalCard(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "${formatHabitNumber(item.todayValue)} / ${formatHabitNumber(item.targetValue)} ${item.unit} ($dirLabel)",
-                        style = typography.numericBody.copy(fontSize = 12.spCompat()),
-                        color = accent,
-                    )
-                    LoopLogMoreEditButton(
-                        onClick = onEditClick,
-                        contentDescription = "编辑 ${item.name}",
-                    )
-                }
+                Text(
+                    text = "${formatHabitNumber(item.todayValue)} / ${formatHabitNumber(item.targetValue)} ${item.unit} ($dirLabel)",
+                    style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                    color = accent,
+                )
             }
 
             Row(
@@ -819,7 +794,6 @@ private fun HabitMatrixCard(
     val canShiftForward = state.windowEndDate < state.todayDate
     val swipeThresholdPx = with(LocalDensity.current) { 44.dp.toPx() }
     var accumulatedDrag by remember { mutableFloatStateOf(0f) }
-    var manageRowsMode by remember { mutableStateOf(false) }
 
     LoopLogCard(
         modifier = Modifier.fillMaxWidth(),
@@ -865,12 +839,6 @@ private fun HabitMatrixCard(
                         symbol = "›",
                         enabled = canShiftForward,
                         onClick = { callbacks.onShiftWindow(1) },
-                    )
-                    LoopLogMoreEditButton(
-                        onClick = { manageRowsMode = !manageRowsMode },
-                        contentDescription = "管理习惯列表",
-                        containerColor = if (manageRowsMode) colors.habitSoft else colors.surfaceMuted,
-                        contentColor = if (manageRowsMode) colors.habit else colors.textSecondary,
                     )
                     AnimatedVisibility(
                         visible = canShiftForward,
@@ -939,28 +907,18 @@ private fun HabitMatrixCard(
                 visibleHabits.forEachIndexed { rowIndex, habit ->
                     LoopLogSwipeActionContainer(
                         cornerRadius = 14.dp,
-                        onEdit = {
-                            manageRowsMode = false
-                            onEditHabit(habit)
-                        },
-                        onDelete = {
-                            manageRowsMode = false
-                            callbacks.onDeleteHabit(habit.habitId)
-                        },
+                        onEdit = { onEditHabit(habit) },
+                        onDelete = { callbacks.onDeleteHabit(habit.habitId) },
                     ) {
                         HabitMatrixRowItem(
                             habit = habit,
                             dates = state.dates,
                             todayDate = state.todayDate,
                             trainEnabled = state.trainEnabled,
-                            manageMode = manageRowsMode,
                             onToggleDay = callbacks.onToggleHabitDay,
                             onShowHint = callbacks.onShowHint,
                             onQuickStartWorkout = callbacks.onQuickStartWorkout,
-                            onEditClick = {
-                                manageRowsMode = false
-                                onEditHabit(habit)
-                            },
+                            onEditClick = { onEditHabit(habit) },
                         )
                     }
                     if (rowIndex < visibleHabits.lastIndex) {
@@ -1002,7 +960,6 @@ private fun HabitMatrixRowItem(
     dates: List<LocalDate>,
     todayDate: LocalDate,
     trainEnabled: Boolean,
-    manageMode: Boolean,
     onToggleDay: (Long, LocalDate) -> Unit,
     onShowHint: (String) -> Unit,
     onQuickStartWorkout: (String?) -> Unit,
@@ -1087,42 +1044,31 @@ private fun HabitMatrixRowItem(
                 }
             }
 
-            if (manageMode) {
-                LoopLogPillButton(
-                    text = "编辑",
-                    onClick = onEditClick,
-                    style = LoopLogButtonStyle.SOFT,
-                    accentColor = colors.habit,
-                    softAccentColor = colors.habitSoft,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                )
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(MATRIX_CELL_GAP)) {
-                    for (idx in 0 until 5) {
-                        val cellDate = dates.getOrNull(idx)
-                        val isToday = cellDate != null && cellDate == todayDate
-                        val cellState = habit.cellStates.getOrElse(idx) {
-                            if (isToday) LoopCheckState.TODAY_TODO else LoopCheckState.MISSED
-                        }
-                        LoopCheckCell(
-                            state = cellState,
-                            accentColor = accentColor,
-                            size = MATRIX_CELL_SIZE,
-                            onClick = {
-                                if (cellDate != null && cellDate == todayDate) {
-                                    onToggleDay(habit.habitId, cellDate)
-                                } else if (cellDate != null) {
-                                    onShowHint(PAST_CELL_HINT)
-                                }
-                            },
-                            onLongClick = if (cellDate != null && cellDate != todayDate) {
-                                { onToggleDay(habit.habitId, cellDate) }
-                            } else {
-                                null
-                            },
-                            contentDescription = "${habit.name} ${cellDate ?: ""}",
-                        )
+            Row(horizontalArrangement = Arrangement.spacedBy(MATRIX_CELL_GAP)) {
+                for (idx in 0 until 5) {
+                    val cellDate = dates.getOrNull(idx)
+                    val isToday = cellDate != null && cellDate == todayDate
+                    val cellState = habit.cellStates.getOrElse(idx) {
+                        if (isToday) LoopCheckState.TODAY_TODO else LoopCheckState.MISSED
                     }
+                    LoopCheckCell(
+                        state = cellState,
+                        accentColor = accentColor,
+                        size = MATRIX_CELL_SIZE,
+                        onClick = {
+                            if (cellDate != null && cellDate == todayDate) {
+                                onToggleDay(habit.habitId, cellDate)
+                            } else if (cellDate != null) {
+                                onShowHint(PAST_CELL_HINT)
+                            }
+                        },
+                        onLongClick = if (cellDate != null && cellDate != todayDate) {
+                            { onToggleDay(habit.habitId, cellDate) }
+                        } else {
+                            null
+                        },
+                        contentDescription = "${habit.name} ${cellDate ?: ""}",
+                    )
                 }
             }
         }

@@ -69,7 +69,6 @@ import com.wtiaw.looplog.designsystem.LoopCheckCell
 import com.wtiaw.looplog.designsystem.LoopCheckState
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
-import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogMotion
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
@@ -91,13 +90,13 @@ private val GUIDE_SLIDES = listOf(
         tag = "习惯打卡与左滑编辑",
         title = "单击今日打卡 · 左滑编辑与删除",
         description = "5 日矩阵一目了然：单击最右侧「今」立刻打勾，长按过去日期补卡；在任意卡片或条目上向左滑动，立刻露出「编辑 / 删除」操作按钮。",
-        tip = "提示：卡片右上角 ··· 同样可直达编辑；滑动日期标尺回看历史",
+        tip = "提示：滑动顶部日期标尺可随时回看更早记录",
     ),
     GuideSlideSpec(
         tag = "日常组件",
         title = "喝水波浪累加 · 用药分时段打卡",
         description = "点右上角「+ 新建」即可按需添加每日喝水与定时用药组件，一键累加杯量、按饭前/饭后精准记下实际服药时间。",
-        tip = "提示：点喝水进度可查今日明细，点 ··· 改目标与时段",
+        tip = "提示：点喝水进度可查今日明细，左滑任意卡片即可编辑或删除",
     ),
     GuideSlideSpec(
         tag = "训记联动",
