@@ -8,9 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -231,15 +234,27 @@ fun LoopLogApp(
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp),
             )
 
-            LoopLogFloatingBottomBar(
-                tabs = visibleTabs,
-                selectedTabId = selectedTabId,
-                onTabSelected = { selectedTabId = it.id },
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.28f to colors.canvas.copy(alpha = 0.88f),
+                            0.55f to colors.canvas,
+                            1.0f to colors.canvas,
+                        ),
+                    )
                     .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            )
+                    .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
+            ) {
+                LoopLogFloatingBottomBar(
+                    tabs = visibleTabs,
+                    selectedTabId = selectedTabId,
+                    onTabSelected = { selectedTabId = it.id },
+                )
+            }
         }
 
         if (!settings.onboardingCompleted) {

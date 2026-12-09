@@ -154,18 +154,17 @@ fun LoopLogFloatingBottomBar(
         label = "NavPillColor",
     )
 
-    val border = if (colors.isDark) {
-        BorderStroke(1.dp, colors.borderSubtle)
-    } else {
-        null
-    }
+    val border = BorderStroke(
+        width = 1.dp,
+        color = if (colors.isDark) colors.borderStrong else colors.borderSubtle,
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .shadow(
-                elevation = if (colors.isDark) 12.dp else 10.dp,
+                elevation = if (colors.isDark) 16.dp else 14.dp,
                 shape = shapes.bottomBar,
                 ambientColor = colors.cardShadow,
                 spotColor = colors.cardShadow,
