@@ -71,6 +71,18 @@ class BodyRepository internal constructor(
         dao.upsertMetric(record.toEntity(clock.zone))
     }
 
+    suspend fun updateMetric(id: String, weightKg: Double, bodyFatPct: Double?) = db.withTransaction {
+        require(weightKg.isFinite() && weightKg > 0)
+        require(bodyFatPct == null || bodyFatPct in 0.0..100.0)
+        val existing = dao.allMetricsDesc().firstOrNull { it.id == id } ?: return@withTransaction
+        val updated = existing.copy(
+            weightKg = weightKg,
+            bodyFatPct = bodyFatPct,
+            leanMassKg = BodyMetricCalculator.calculateLeanMassKg(weightKg, bodyFatPct),
+        )
+        dao.upsertMetric(updated)
+    }
+
     suspend fun deleteMetric(id: String) = dao.deleteMetricById(id)
 
     suspend fun saveCircumference(

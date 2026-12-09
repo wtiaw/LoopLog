@@ -3,6 +3,7 @@ package com.wtiaw.looplog.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -114,6 +115,7 @@ fun SettingsBottomSheet(
     onProfileSave: (heightCm: Float, targetWeightKg: Float) -> Unit,
     onImportLoopDb: () -> Unit,
     onExportLoopDb: () -> Unit,
+    onOpenGuide: () -> Unit = {},
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -249,6 +251,15 @@ fun SettingsBottomSheet(
                     style = LoopLogButtonStyle.MUTED,
                 )
             }
+
+            SectionLabel("使用帮助")
+            LoopLogPillButton(
+                text = "查看功能与操作指引",
+                onClick = onOpenGuide,
+                modifier = Modifier.fillMaxWidth(),
+                style = LoopLogButtonStyle.MUTED,
+                contentPadding = PaddingValues(vertical = 10.dp),
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
         }

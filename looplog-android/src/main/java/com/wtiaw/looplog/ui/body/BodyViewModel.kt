@@ -81,6 +81,14 @@ class BodyViewModel(
         }
     }
 
+    fun updateMetric(id: String, weightKg: Double, bodyFatPct: Double?, onMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { bodyRepository.updateMetric(id, weightKg, bodyFatPct) }
+                .onSuccess { onMessage("已更新体测记录") }
+                .onFailure { onMessage("更新体测失败：${it.message}") }
+        }
+    }
+
     fun deleteMetric(id: String, onMessage: (String) -> Unit) {
         viewModelScope.launch {
             runCatching { bodyRepository.deleteMetric(id) }

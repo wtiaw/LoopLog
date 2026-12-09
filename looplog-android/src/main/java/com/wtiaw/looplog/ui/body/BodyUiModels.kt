@@ -50,6 +50,7 @@ data class BodyScreenUiState(
 @Immutable
 data class BodyScreenCallbacks(
     val onSaveManualMetric: (weightKg: Double, bodyFatPct: Double?) -> Unit = { _, _ -> },
+    val onUpdateMetric: (id: String, weightKg: Double, bodyFatPct: Double?) -> Unit = { _, _, _ -> },
     val onDeleteMetric: (id: String) -> Unit = {},
     val onSaveCircumference: (waist: Double?, chest: Double?, arm: Double?, thigh: Double?) -> Unit = { _, _, _, _ -> },
     val onStartBleScan: () -> Unit = {},

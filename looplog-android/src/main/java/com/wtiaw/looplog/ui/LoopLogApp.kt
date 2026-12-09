@@ -128,6 +128,8 @@ fun LoopLogApp(
         val snackbarHostState = remember { SnackbarHostState() }
         var selectedTabId by rememberSaveable { mutableStateOf("habits") }
         var showSettings by remember { mutableStateOf(false) }
+        var firstLaunchGuideDone by rememberSaveable { mutableStateOf(false) }
+        var manualGuideOpen by remember { mutableStateOf(false) }
 
         val showMsg: (String) -> Unit = { msg ->
             scope.launch {
@@ -286,6 +288,9 @@ fun LoopLogApp(
                 onUndoWater = { habitsViewModel.undoWater { err -> err?.let(showMsg) } },
                 onDeleteWaterLog = { id -> habitsViewModel.deleteWaterLog(id) { err -> err?.let(showMsg) } },
                 onToggleMedSlot = { slotId -> habitsViewModel.toggleMedSlot(slotId) { err -> err?.let(showMsg) } },
+                onUpdateMedSlot = { slotId, h, m, tag, items ->
+                    habitsViewModel.updateMedSlot(slotId, h, m, tag, items, showMsg)
+                },
                 onDeleteMedSlot = { slotId -> habitsViewModel.deleteMedSlot(slotId, showMsg) },
                 onBumpNumerical = { id, delta -> habitsViewModel.bumpNumerical(id, delta) { err -> err?.let(showMsg) } },
                 onShiftWindow = { delta -> habitsViewModel.shiftWindow(delta) },
@@ -312,6 +317,7 @@ fun LoopLogApp(
                 onResumeActiveWorkout = { trainViewModel.openActiveWorkout() },
                 onStartTemplate = { templateId -> trainViewModel.startTemplate(templateId, showMsg) },
                 onCreateTemplate = { name, split, ids -> trainViewModel.createTemplate(name, split, ids, showMsg) },
+                onUpdateTemplate = { id, name, split, ids -> trainViewModel.updateTemplate(id, name, split, ids, showMsg) },
                 onDeleteTemplate = { templateId -> trainViewModel.deleteTemplate(templateId, showMsg) },
                 onImportStarterTemplates = { trainViewModel.importStarterTemplates(showMsg) },
                 onCreateCustomExercise = { name, group, rest ->
@@ -338,6 +344,7 @@ fun LoopLogApp(
         val bodyCallbacks = remember(bodyViewModel) {
             BodyScreenCallbacks(
                 onSaveManualMetric = { kg, fat -> bodyViewModel.saveManualMetric(kg, fat, showMsg) },
+                onUpdateMetric = { id, kg, fat -> bodyViewModel.updateMetric(id, kg, fat, showMsg) },
                 onDeleteMetric = { id -> bodyViewModel.deleteMetric(id, showMsg) },
                 onSaveCircumference = { w, c, a, t -> bodyViewModel.saveCircumference(w, c, a, t, showMsg) },
                 onStartBleScan = {
@@ -463,6 +470,23 @@ fun LoopLogApp(
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp),
             )
 
+            // Interactive Visual Guide (first launch before module picker, or re-opened from Settings)
+            val showFirstLaunchGuide = !showSplash && !settings.onboardingCompleted && !firstLaunchGuideDone
+            AnimatedVisibility(
+                visible = showFirstLaunchGuide || manualGuideOpen,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                LoopLogGuideOverlay(
+                    isFirstLaunch = showFirstLaunchGuide,
+                    onFinish = {
+                        if (showFirstLaunchGuide) firstLaunchGuideDone = true
+                        manualGuideOpen = false
+                    },
+                )
+            }
+
             // Warm Soft Launch Splash Overlay
             AnimatedVisibility(
                 visible = showSplash,
@@ -476,7 +500,7 @@ fun LoopLogApp(
             }
         }
 
-        if (!showSplash && !settings.onboardingCompleted) {
+        if (!showSplash && !settings.onboardingCompleted && firstLaunchGuideDone) {
             OnboardingModuleSheet(
                 initialTrainEnabled = settings.modules.trainEnabled,
                 initialBodyEnabled = settings.modules.bodyEnabled,
@@ -509,6 +533,10 @@ fun LoopLogApp(
                 onExportLoopDb = {
                     showSettings = false
                     exportLoopDbLauncher.launch("uhabits-looplog-backup.db")
+                },
+                onOpenGuide = {
+                    showSettings = false
+                    manualGuideOpen = true
                 },
             )
         }

@@ -10,6 +10,7 @@ import com.wtiaw.looplog.data.HabitsDataSnapshot
 import com.wtiaw.looplog.data.PreferencesRepository
 import com.wtiaw.looplog.designsystem.LoopCheckState
 import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
+import com.wtiaw.looplog.workoutcore.bridge.MedSceneTag
 import com.wtiaw.looplog.workoutcore.bridge.WorkoutTriggerScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,21 @@ class HabitsViewModel(
             runCatching { repository.deleteMedSlot(slotId, todayDate) }
                 .onSuccess { onMessage("已删除该用药时段") }
                 .onFailure { onMessage("删除时段失败：${it.message}") }
+        }
+    }
+
+    fun updateMedSlot(
+        slotId: String,
+        hour: Int,
+        minute: Int,
+        sceneTag: MedSceneTag,
+        itemsText: String,
+        onMessage: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            runCatching { repository.updateMedSlot(slotId, hour, minute, sceneTag, itemsText) }
+                .onSuccess { onMessage("已更新用药时段") }
+                .onFailure { onMessage("更新时段失败：${it.message}") }
         }
     }
 
@@ -263,6 +279,9 @@ class HabitsViewModel(
                     MedSlotUi(
                         id = slot.slotId,
                         planTime = slot.planTime,
+                        hour = slot.hour,
+                        minute = slot.minute,
+                        sceneTag = slot.sceneTag,
                         sceneLabel = slot.sceneTag.toDisplayLabel(),
                         itemsSummary = slot.itemsSummary,
                         done = slot.done,
@@ -302,6 +321,13 @@ class HabitsViewModel(
                 },
                 todayDone = h.todayDone,
                 recommendedTemplateName = h.recommendedTemplateName,
+                freqNum = h.freqNum,
+                freqDen = h.freqDen,
+                unit = h.unit,
+                targetValue = h.targetValue,
+                targetDirection = h.targetDirection,
+                quickStep = h.quickStep,
+                pinHomeCard = h.pinHomeCard,
             )
         }
 

@@ -465,17 +465,24 @@ fun ExerciseLibrarySheet(
 @Composable
 fun CreateTemplateSheet(
     exercises: List<ExerciseItemUi>,
+    initialTemplate: TrainTemplateUi? = null,
     onCreateTemplate: (name: String, splitShort: String, exerciseIds: List<String>) -> Unit,
+    onDeleteTemplate: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var templateName by remember { mutableStateOf("") }
-    var splitShort by remember { mutableStateOf("推") }
+    var templateName by remember(initialTemplate) { mutableStateOf(initialTemplate?.name ?: "") }
+    var splitShort by remember(initialTemplate) { mutableStateOf(initialTemplate?.splitShort ?: "推") }
     var filterGroup by remember { mutableStateOf<MuscleGroup?>(null) }
-    val selectedIds = remember { mutableStateListOf<String>() }
+    val selectedIds = remember(initialTemplate) {
+        mutableStateListOf<String>().apply {
+            if (initialTemplate != null) addAll(initialTemplate.exerciseIds)
+        }
+    }
+    var confirmDelete by remember(initialTemplate) { mutableStateOf(false) }
 
     val filteredExercises = remember(exercises, filterGroup) {
         if (filterGroup == null) {
@@ -504,7 +511,7 @@ fun CreateTemplateSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "新建训练模板",
+                    text = if (initialTemplate != null) "编辑 · ${initialTemplate.name}" else "新建训练模板",
                     style = typography.titleSm,
                     color = colors.textPrimary,
                 )
@@ -623,7 +630,11 @@ fun CreateTemplateSheet(
             }
 
             LoopLogPillButton(
-                text = "保存模板 (${selectedIds.size} 个动作)",
+                text = if (initialTemplate != null) {
+                    "保存修改 (${selectedIds.size} 个动作)"
+                } else {
+                    "保存模板 (${selectedIds.size} 个动作)"
+                },
                 onClick = {
                     val trimmed = templateName.trim()
                     if (trimmed.isNotEmpty() && selectedIds.isNotEmpty()) {
@@ -637,6 +648,30 @@ fun CreateTemplateSheet(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(vertical = 12.dp),
             )
+            if (initialTemplate != null && onDeleteTemplate != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(if (confirmDelete) colors.danger.copy(alpha = 0.12f) else colors.surface)
+                        .clickable(role = Role.Button) {
+                            if (confirmDelete) {
+                                onDeleteTemplate()
+                                onDismiss()
+                            } else {
+                                confirmDelete = true
+                            }
+                        }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (confirmDelete) "再次点击确认删除此模板" else "删除此模板",
+                        style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.danger,
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(6.dp))
         }
     }

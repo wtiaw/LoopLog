@@ -81,6 +81,8 @@ internal fun buildHabitsSnapshot(
                     MedSlotStatus(
                         slotId = slot.id,
                         planTime = plan.format(timeFormat),
+                        hour = slot.hour,
+                        minute = slot.minute,
                         sceneTag = slot.sceneTag,
                         itemsSummary = slot.items.summary(),
                         items = slot.items,
@@ -113,6 +115,13 @@ internal fun buildHabitsSnapshot(
                     cellStates = dates.associateWith { habit.statusOn(it, today) },
                     todayDone = todayDone,
                     recommendedTemplateName = if (todayDone) null else extensions.recommendedName(link),
+                    freqNum = habit.frequency.numerator,
+                    freqDen = habit.frequency.denominator,
+                    unit = habit.unit,
+                    targetValue = habit.targetValue,
+                    targetDirection = habit.targetType.toTargetDirection(),
+                    quickStep = parseQuickStepsCsv(meta?.quickStepsCsv).firstOrNull() ?: 1.0,
+                    pinHomeCard = meta?.pinHomeCard == true,
                 )
             }
         }

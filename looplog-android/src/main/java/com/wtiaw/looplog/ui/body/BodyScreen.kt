@@ -63,6 +63,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
+import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import kotlin.math.abs
@@ -79,6 +80,7 @@ fun BodyScreen(
     var selectedMetric by remember { mutableStateOf(BodyChartMetric.WEIGHT) }
     var showSyncSheet by remember { mutableStateOf(false) }
     var showManualInputSheet by remember { mutableStateOf(false) }
+    var editingMetricRow by remember { mutableStateOf<BodyMetricPointUi?>(null) }
     var showCircumferenceSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -135,7 +137,7 @@ fun BodyScreen(
         item(key = "body_history_card") {
             BodyHistoryCard(
                 rows = state.historyRows,
-                onDeleteMetric = callbacks.onDeleteMetric,
+                onEditMetric = { editingMetricRow = it },
             )
         }
 
@@ -176,6 +178,24 @@ fun BodyScreen(
                 showManualInputSheet = false
             },
             onDismiss = { showManualInputSheet = false },
+        )
+    }
+
+    editingMetricRow?.let { row ->
+        BodyManualInputSheet(
+            initialWeightKg = row.weightKg,
+            initialBodyFatPct = row.bodyFatPct,
+            titleText = "编辑 · ${row.dateLabel} 体测",
+            saveButtonText = "保存修改",
+            onSave = { weight, fat ->
+                callbacks.onUpdateMetric(row.id, weight, fat)
+                editingMetricRow = null
+            },
+            onDelete = {
+                callbacks.onDeleteMetric(row.id)
+                editingMetricRow = null
+            },
+            onDismiss = { editingMetricRow = null },
         )
     }
 
@@ -634,7 +654,7 @@ fun BodySmoothLineChartCard(
 @Composable
 private fun BodyHistoryCard(
     rows: List<BodyMetricPointUi>,
-    onDeleteMetric: (String) -> Unit,
+    onEditMetric: (BodyMetricPointUi) -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -664,7 +684,7 @@ private fun BodyHistoryCard(
                     }
                     BodyHistoryRowItem(
                         row = row,
-                        onDelete = { onDeleteMetric(row.id) },
+                        onEdit = { onEditMetric(row) },
                     )
                 }
             }
@@ -675,7 +695,7 @@ private fun BodyHistoryCard(
 @Composable
 private fun BodyHistoryRowItem(
     row: BodyMetricPointUi,
-    onDelete: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -689,6 +709,8 @@ private fun BodyHistoryRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onEdit)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -722,21 +744,10 @@ private fun BodyHistoryRowItem(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(colors.surfaceMuted)
-                    .clickable(role = Role.Button, onClick = onDelete)
-                    .semantics { contentDescription = "删除 ${row.dateLabel} 体测记录" }
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "删除",
-                    style = typography.caption,
-                    color = colors.danger,
-                )
-            }
+            LoopLogMoreEditButton(
+                onClick = onEdit,
+                contentDescription = "编辑 ${row.dateLabel} 体测记录",
+            )
         }
     }
 }
@@ -773,12 +784,19 @@ private fun BodyCircumferenceCard(
                         )
                     }
                 }
-                LoopLogPillButton(
-                    text = "+ 记围度",
-                    onClick = onAddClick,
-                    style = LoopLogButtonStyle.MUTED,
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                )
+                if (circumference != null) {
+                    LoopLogMoreEditButton(
+                        onClick = onAddClick,
+                        contentDescription = "编辑身体围度",
+                    )
+                } else {
+                    LoopLogPillButton(
+                        text = "+ 记围度",
+                        onClick = onAddClick,
+                        style = LoopLogButtonStyle.MUTED,
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                    )
+                }
             }
 
             Row(
@@ -988,7 +1006,10 @@ fun BodySyncSheet(
 fun BodyManualInputSheet(
     initialWeightKg: Double?,
     initialBodyFatPct: Double?,
+    titleText: String = "记录体测数据",
+    saveButtonText: String = "保存",
     onSave: (weightKg: Double, bodyFatPct: Double?) -> Unit,
+    onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
@@ -1002,6 +1023,7 @@ fun BodyManualInputSheet(
         mutableStateOf(initialBodyFatPct?.let(::formatOneDecimal) ?: "")
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember(initialWeightKg, initialBodyFatPct) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1022,7 +1044,7 @@ fun BodyManualInputSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "记录体测数据",
+                    text = titleText,
                     style = typography.titleMd,
                     color = colors.textPrimary,
                 )
@@ -1071,7 +1093,7 @@ fun BodyManualInputSheet(
             }
 
             LoopLogPillButton(
-                text = "保存",
+                text = saveButtonText,
                 onClick = {
                     val parsedWeight = weightText.trim().toDoubleOrNull()
                     if (parsedWeight == null || !parsedWeight.isFinite() || parsedWeight <= 0.0 || parsedWeight > 400.0) {
@@ -1095,6 +1117,25 @@ fun BodyManualInputSheet(
                 accentColor = colors.habit,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             )
+            if (onDelete != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(if (confirmDelete) colors.danger.copy(alpha = 0.12f) else colors.surface)
+                        .clickable(role = Role.Button) {
+                            if (confirmDelete) onDelete() else confirmDelete = true
+                        }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (confirmDelete) "再次点击确认删除此记录" else "删除此记录",
+                        style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.danger,
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
         }
     }

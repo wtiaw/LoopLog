@@ -253,6 +253,24 @@ class TrainViewModel(
         }
     }
 
+    fun updateTemplate(
+        templateId: String,
+        name: String,
+        splitShort: String,
+        exerciseIds: List<String>,
+        onMessage: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                workoutRepository.updateTemplate(templateId, name, splitShort, exerciseIds)
+            }.onSuccess {
+                onMessage("已更新模板「$name」")
+            }.onFailure {
+                onMessage("更新模板失败：${it.message}")
+            }
+        }
+    }
+
     fun deleteTemplate(templateId: String, onMessage: (String) -> Unit) {
         viewModelScope.launch {
             runCatching { workoutRepository.deleteTemplate(templateId) }
@@ -329,6 +347,7 @@ class TrainViewModel(
                 splitShort = tpl.splitShort,
                 exerciseSummary = summary,
                 exerciseCount = tpl.exercises.size,
+                exerciseIds = tpl.exercises.sortedBy { it.sortOrder }.map { it.exerciseId },
                 lastUsedText = formatRelativeDays(tpl.lastUsedAtEpochMs, today, zone),
                 restText = WorkoutLogic.formatRestDuration(avgRestSec),
                 isRecommended = tpl.id == snapshot.recommendedTemplateId,

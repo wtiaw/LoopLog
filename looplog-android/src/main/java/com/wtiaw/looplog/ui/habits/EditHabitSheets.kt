@@ -1,5 +1,6 @@
 package com.wtiaw.looplog.ui.habits
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +46,14 @@ import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
+import com.wtiaw.looplog.workoutcore.bridge.MedSceneTag
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedManageSheet(
     med: MedCardUi,
     onAddSlot: () -> Unit,
+    onUpdateSlot: (slotId: String, hour: Int, minute: Int, sceneTag: MedSceneTag, itemsText: String) -> Unit,
     onDeleteSlot: (slotId: String) -> Unit,
     onRemoveWidget: () -> Unit,
     onDismiss: () -> Unit,
@@ -58,6 +61,16 @@ fun MedManageSheet(
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var editingSlotId by remember { mutableStateOf<String?>(null) }
+    var confirmRemoveWidget by remember { mutableStateOf(false) }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colors.med,
+        unfocusedBorderColor = colors.borderStrong,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        cursorColor = colors.med,
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -79,7 +92,7 @@ fun MedManageSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "管理定时用药",
+                    text = "编辑 · 定时用药",
                     style = typography.titleSm,
                     color = colors.textPrimary,
                 )
@@ -91,7 +104,7 @@ fun MedManageSheet(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     )
                     LoopLogPillButton(
-                        text = "关闭",
+                        text = "完成",
                         onClick = onDismiss,
                         style = LoopLogButtonStyle.MUTED,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -109,38 +122,132 @@ fun MedManageSheet(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     med.slots.forEach { slot ->
-                        Row(
+                        val isEditing = editingSlotId == slot.id
+                        var hourText by remember(slot.id, isEditing) {
+                            mutableStateOf(slot.hour.toString().padStart(2, '0'))
+                        }
+                        var minText by remember(slot.id, isEditing) {
+                            mutableStateOf(slot.minute.toString().padStart(2, '0'))
+                        }
+                        var scene by remember(slot.id, isEditing) { mutableStateOf(slot.sceneTag) }
+                        var itemsText by remember(slot.id, isEditing) { mutableStateOf(slot.itemsSummary) }
+
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(15.dp))
                                 .background(colors.surfaceMuted)
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = "${slot.planTime} · ${slot.sceneLabel}",
-                                    style = typography.numericBody,
-                                    color = colors.textPrimary,
-                                )
-                                Text(
-                                    text = slot.itemsSummary,
-                                    style = typography.caption,
-                                    color = colors.textSecondary,
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "${slot.planTime} · ${slot.sceneLabel}",
+                                        style = typography.numericBody,
+                                        color = colors.textPrimary,
+                                    )
+                                    Text(
+                                        text = slot.itemsSummary,
+                                        style = typography.caption,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    LoopLogPillButton(
+                                        text = if (isEditing) "收起" else "修改",
+                                        onClick = { editingSlotId = if (isEditing) null else slot.id },
+                                        style = LoopLogButtonStyle.SURFACE,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                    LoopLogPillButton(
+                                        text = "删除",
+                                        onClick = { onDeleteSlot(slot.id) },
+                                        style = LoopLogButtonStyle.SURFACE,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
                             }
-                            LoopLogPillButton(
-                                text = "删除",
-                                onClick = { onDeleteSlot(slot.id) },
-                                style = LoopLogButtonStyle.SURFACE,
-                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                            )
+
+                            AnimatedVisibility(visible = isEditing) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    HorizontalDivider(color = colors.borderSubtle)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = hourText,
+                                            onValueChange = { hourText = it.filter(Char::isDigit).take(2) },
+                                            label = { Text("时") },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = fieldColors,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        OutlinedTextField(
+                                            value = minText,
+                                            onValueChange = { minText = it.filter(Char::isDigit).take(2) },
+                                            label = { Text("分") },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = fieldColors,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        MedSceneTag.entries.forEach { tag ->
+                                            val sel = scene == tag
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(if (sel) colors.med else colors.surface)
+                                                    .clickable(role = Role.RadioButton) { scene = tag }
+                                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                                            ) {
+                                                Text(
+                                                    text = tag.toDisplayLabel(),
+                                                    style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = if (sel) colors.onAccent else colors.textPrimary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = itemsText,
+                                        onValueChange = { itemsText = it },
+                                        label = { Text("药品与剂量（多药用 + 分隔）") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = fieldColors,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    LoopLogPillButton(
+                                        text = "保存此时段",
+                                        onClick = {
+                                            val h = (hourText.toIntOrNull() ?: slot.hour).coerceIn(0, 23)
+                                            val m = (minText.toIntOrNull() ?: slot.minute).coerceIn(0, 59)
+                                            onUpdateSlot(slot.id, h, m, scene, itemsText.trim())
+                                            editingSlotId = null
+                                        },
+                                        enabled = itemsText.isNotBlank(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        accentColor = colors.med,
+                                        contentPadding = PaddingValues(vertical = 9.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -152,12 +259,15 @@ fun MedManageSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onRemoveWidget)
+                    .background(if (confirmRemoveWidget) colors.danger.copy(alpha = 0.12f) else colors.surface)
+                    .clickable(role = Role.Button) {
+                        if (confirmRemoveWidget) onRemoveWidget() else confirmRemoveWidget = true
+                    }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "移除定时用药组件",
+                    text = if (confirmRemoveWidget) "再次点击确认移除定时用药" else "移除定时用药组件",
                     style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
                     color = colors.danger,
                 )
@@ -172,7 +282,6 @@ fun MedManageSheet(
 @Composable
 fun EditHabitSheet(
     habit: MatrixHabitUi,
-    pinnedNumerical: PinnedNumericalUi?,
     onSave: (
         habitId: Long,
         name: String,
@@ -203,19 +312,19 @@ fun EditHabitSheet(
             "每隔 1 天" to (1 to 2),
         )
     }
-    var selectedFreqIdx by remember(habit.habitId) { mutableIntStateOf(-1) }
-    var unitText by remember(habit.habitId, pinnedNumerical) {
-        mutableStateOf(pinnedNumerical?.unit ?: "")
+    val initialFreqIdx = remember(habit.habitId, habit.freqNum, habit.freqDen) {
+        freqOptions.indexOfFirst { (_, pair) -> pair.first == habit.freqNum && pair.second == habit.freqDen }
     }
-    var targetText by remember(habit.habitId, pinnedNumerical) {
-        mutableStateOf(pinnedNumerical?.targetValue?.let(::formatHabitNumber) ?: "")
+    var selectedFreqIdx by remember(habit.habitId, initialFreqIdx) { mutableIntStateOf(initialFreqIdx) }
+    var unitText by remember(habit.habitId, habit.unit) { mutableStateOf(habit.unit) }
+    var targetText by remember(habit.habitId, habit.targetValue) {
+        mutableStateOf(formatHabitNumber(habit.targetValue))
     }
-    var stepText by remember(habit.habitId, pinnedNumerical) {
-        mutableStateOf(pinnedNumerical?.step?.let(::formatHabitNumber) ?: "")
+    var stepText by remember(habit.habitId, habit.quickStep) {
+        mutableStateOf(formatHabitNumber(habit.quickStep))
     }
-    var pinHome by remember(habit.habitId, pinnedNumerical) {
-        mutableStateOf(pinnedNumerical != null)
-    }
+    var pinHome by remember(habit.habitId, habit.pinHomeCard) { mutableStateOf(habit.pinHomeCard) }
+    var confirmDelete by remember(habit.habitId) { mutableStateOf(false) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = colors.habit,
@@ -245,12 +354,12 @@ fun EditHabitSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (isWorkoutLink) "编辑训记联动" else "编辑习惯",
+                    text = "编辑 · ${habit.name}",
                     style = typography.titleSm,
                     color = colors.textPrimary,
                 )
                 LoopLogPillButton(
-                    text = "关闭",
+                    text = "取消",
                     onClick = onDismiss,
                     style = LoopLogButtonStyle.MUTED,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -278,7 +387,7 @@ fun EditHabitSheet(
 
                 if (!isNumerical) {
                     Text(
-                        text = "修改频率（可选）",
+                        text = "打卡频率",
                         style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
                         color = colors.textSecondary,
                     )
@@ -292,9 +401,7 @@ fun EditHabitSheet(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(if (selected) colors.habit else colors.surfaceMuted)
-                                    .clickable(role = Role.RadioButton) {
-                                        selectedFreqIdx = if (selected) -1 else idx
-                                    }
+                                    .clickable(role = Role.RadioButton) { selectedFreqIdx = idx }
                                     .padding(horizontal = 12.dp, vertical = 7.dp),
                             ) {
                                 Text(
@@ -394,12 +501,15 @@ fun EditHabitSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(CircleShape)
-                    .clickable(role = Role.Button) { onDelete(habit.habitId) }
+                    .background(if (confirmDelete) colors.danger.copy(alpha = 0.12f) else colors.surface)
+                    .clickable(role = Role.Button) {
+                        if (confirmDelete) onDelete(habit.habitId) else confirmDelete = true
+                    }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "删除此习惯",
+                    text = if (confirmDelete) "再次点击确认删除" else "删除此习惯",
                     style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
                     color = colors.danger,
                 )

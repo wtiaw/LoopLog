@@ -34,6 +34,8 @@ data class MedWidgetData(val habitId: Long, val slots: List<MedSlotStatus>)
 data class MedSlotStatus(
     val slotId: String,
     val planTime: String,
+    val hour: Int = 8,
+    val minute: Int = 0,
     val sceneTag: MedSceneTag,
     val itemsSummary: String,
     val items: List<MedSlotItem>,
@@ -61,4 +63,11 @@ data class MatrixHabitData(
     val cellStates: Map<LocalDate, HabitCellStatus>,
     val todayDone: Boolean,
     val recommendedTemplateName: String?,
+    val freqNum: Int = 1,
+    val freqDen: Int = 1,
+    val unit: String = "",
+    val targetValue: Double = 1.0,
+    val targetDirection: HabitTargetDirection = HabitTargetDirection.AT_LEAST,
+    val quickStep: Double = 1.0,
+    val pinHomeCard: Boolean = false,
 )

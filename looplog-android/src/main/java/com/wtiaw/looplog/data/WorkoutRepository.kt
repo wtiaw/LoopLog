@@ -212,6 +212,28 @@ class WorkoutRepository internal constructor(
             template.id
         }
 
+    suspend fun updateTemplate(
+        templateId: String,
+        name: String,
+        splitShort: String,
+        exerciseIds: List<String>,
+    ) = db.withTransaction {
+        require(name.isNotBlank() && exerciseIds.isNotEmpty())
+        val existing = requireNotNull(dao.findTemplate(templateId)) { "Unknown template $templateId" }
+        val exercises = exerciseIds.mapIndexed { index, id ->
+            val exercise = requireNotNull(dao.findExercise(id)) { "Unknown exercise $id" }
+            TemplateExercise(newId(), id, index, DEFAULT_SET_COUNT, exercise.defaultRestSec)
+        }
+        val updated = WorkoutTemplate(
+            id = templateId,
+            name = name.trim(),
+            splitShort = splitShort.trim().ifEmpty { "全" },
+            exercises = exercises,
+            lastUsedAtEpochMs = existing.template.lastUsedAtMs,
+        )
+        saveTemplate(updated)
+    }
+
     suspend fun deleteTemplate(templateId: String) = db.withTransaction {
         dao.deleteTemplateExercises(templateId)
         dao.deleteTemplateRow(templateId)

@@ -35,6 +35,9 @@ data class MedSlotUi(
     val done: Boolean,
     val actualTime: String?,
     val isDue: Boolean,
+    val hour: Int = 8,
+    val minute: Int = 0,
+    val sceneTag: MedSceneTag = MedSceneTag.AFTER_MEAL,
 )
 
 @Immutable
@@ -64,6 +67,13 @@ data class MatrixHabitUi(
     val cellStates: List<LoopCheckState>,
     val todayDone: Boolean,
     val recommendedTemplateName: String?,
+    val freqNum: Int = 1,
+    val freqDen: Int = 1,
+    val unit: String = "",
+    val targetValue: Double = 1.0,
+    val targetDirection: HabitTargetDirection = HabitTargetDirection.AT_LEAST,
+    val quickStep: Double = 1.0,
+    val pinHomeCard: Boolean = false,
 )
 
 @Immutable
@@ -140,6 +150,13 @@ data class HabitsScreenCallbacks(
     val onUndoWater: () -> Unit = {},
     val onDeleteWaterLog: (logId: String) -> Unit = {},
     val onToggleMedSlot: (slotId: String) -> Unit = {},
+    val onUpdateMedSlot: (
+        slotId: String,
+        hour: Int,
+        minute: Int,
+        sceneTag: MedSceneTag,
+        itemsText: String,
+    ) -> Unit = { _, _, _, _, _ -> },
     val onDeleteMedSlot: (slotId: String) -> Unit = {},
     val onBumpNumerical: (habitId: Long, delta: Double) -> Unit = { _, _ -> },
     val onShiftWindow: (deltaDays: Int) -> Unit = {},
