@@ -65,6 +65,7 @@ import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
 import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
+import com.wtiaw.looplog.designsystem.LoopLogSwipeActionContainer
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import kotlin.math.abs
 
@@ -138,15 +139,20 @@ fun BodyScreen(
             BodyHistoryCard(
                 rows = state.historyRows,
                 onEditMetric = { editingMetricRow = it },
+                onDeleteMetric = callbacks.onDeleteMetric,
             )
         }
 
         // Lower Half 2: Body Circumference 2x2 Card
         item(key = "body_circumference_card") {
-            BodyCircumferenceCard(
-                circumference = state.circumference,
-                onAddClick = { showCircumferenceSheet = true },
-            )
+            LoopLogSwipeActionContainer(
+                onEdit = { showCircumferenceSheet = true },
+            ) {
+                BodyCircumferenceCard(
+                    circumference = state.circumference,
+                    onAddClick = { showCircumferenceSheet = true },
+                )
+            }
         }
     }
 
@@ -655,6 +661,7 @@ fun BodySmoothLineChartCard(
 private fun BodyHistoryCard(
     rows: List<BodyMetricPointUi>,
     onEditMetric: (BodyMetricPointUi) -> Unit,
+    onDeleteMetric: (String) -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -682,10 +689,16 @@ private fun BodyHistoryCard(
                     if (index > 0) {
                         HorizontalDivider(color = colors.borderSubtle)
                     }
-                    BodyHistoryRowItem(
-                        row = row,
+                    LoopLogSwipeActionContainer(
+                        cornerRadius = 12.dp,
                         onEdit = { onEditMetric(row) },
-                    )
+                        onDelete = { onDeleteMetric(row.id) },
+                    ) {
+                        BodyHistoryRowItem(
+                            row = row,
+                            onEdit = { onEditMetric(row) },
+                        )
+                    }
                 }
             }
         }
@@ -709,6 +722,7 @@ private fun BodyHistoryRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(colors.surface)
             .clip(RoundedCornerShape(10.dp))
             .clickable(role = Role.Button, onClick = onEdit)
             .padding(vertical = 4.dp),

@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +63,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +72,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * Rounded warm surface card with subtle warm-tinted elevation in Light mode
@@ -628,6 +634,149 @@ fun LoopLogMoreEditButton(
             drawCircle(color = contentColor, radius = r, center = Offset(size.width * 0.22f, cy))
             drawCircle(color = contentColor, radius = r, center = Offset(size.width * 0.50f, cy))
             drawCircle(color = contentColor, radius = r, center = Offset(size.width * 0.78f, cy))
+        }
+    }
+}
+
+/**
+ * Unified Warm Soft left-swipe-to-reveal container exposing primary "编辑" and
+ * optional 2-tap-safe "删除" action pills on the right edge without blocking vertical scroll.
+ */
+@Composable
+fun LoopLogSwipeActionContainer(
+    onEdit: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 20.dp,
+    editLabel: String = "编辑",
+    deleteLabel: String = "删除",
+    content: @Composable () -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    val actionTrayWidthDp = if (onDelete != null) 136.dp else 72.dp
+    val actionTrayWidthPx = with(density) { actionTrayWidthDp.toPx() }
+    val offsetX = remember { Animatable(0f) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    val revealFraction = (-offsetX.value / actionTrayWidthPx).coerceIn(0f, 1f)
+
+    fun closeTray() {
+        confirmDelete = false
+        scope.launch {
+            offsetX.animateTo(0f, animationSpec = LoopLogMotion.bottomNavSpring())
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(cornerRadius)),
+    ) {
+        if (revealFraction > 0.02f) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(horizontal = 6.dp)
+                    .graphicsLayer {
+                        alpha = revealFraction
+                        val scale = 0.88f + 0.12f * revealFraction
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.habit)
+                        .clickable(role = Role.Button) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            closeTray()
+                            onEdit()
+                        }
+                        .padding(horizontal = 15.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = editLabel,
+                        style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.onAccent,
+                    )
+                }
+
+                if (onDelete != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (confirmDelete) colors.danger else colors.danger.copy(alpha = 0.88f))
+                            .clickable(role = Role.Button) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (confirmDelete) {
+                                    closeTray()
+                                    onDelete()
+                                } else {
+                                    confirmDelete = true
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (confirmDelete) "确认" else deleteLabel,
+                            style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        scope.launch {
+                            val next = (offsetX.value + delta).coerceIn(-actionTrayWidthPx * 1.12f, 0f)
+                            offsetX.snapTo(next)
+                            if (next > -8f && confirmDelete) confirmDelete = false
+                        }
+                    },
+                    onDragStopped = { velocity ->
+                        val shouldOpen = velocity < -420f || offsetX.value < -actionTrayWidthPx * 0.42f
+                        if (shouldOpen) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        } else {
+                            confirmDelete = false
+                        }
+                        scope.launch {
+                            offsetX.animateTo(
+                                targetValue = if (shouldOpen) -actionTrayWidthPx else 0f,
+                                animationSpec = LoopLogMotion.bottomNavSpring(),
+                            )
+                        }
+                    },
+                )
+                .then(
+                    if (revealFraction > 0.08f) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { closeTray() }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            content()
         }
     }
 }

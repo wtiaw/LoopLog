@@ -75,6 +75,7 @@ import com.wtiaw.looplog.designsystem.LoopLogCard
 import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogMotion
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
+import com.wtiaw.looplog.designsystem.LoopLogSwipeActionContainer
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.PillCapsuleIcon
 import com.wtiaw.looplog.designsystem.WaterDropIcon
@@ -150,24 +151,35 @@ fun HabitsHomeScreen(
         // Upper Zone 1: Slim 2-Row Water Card
         state.waterCard?.let { water ->
             item(key = "widget_water_${water.habitId}") {
-                WaterWidgetCard(
-                    water = water,
-                    onOpenLogs = { showWaterLogDrawer = true },
-                    onEditClick = { pendingCreateType = CreateHabitType.WATER },
-                    onAddWater = callbacks.onAddWater,
-                    onUndoWater = callbacks.onUndoWater,
-                )
+                LoopLogSwipeActionContainer(
+                    onEdit = { pendingCreateType = CreateHabitType.WATER },
+                    onDelete = { callbacks.onDeleteHabit(water.habitId) },
+                ) {
+                    WaterWidgetCard(
+                        water = water,
+                        onOpenLogs = { showWaterLogDrawer = true },
+                        onEditClick = { pendingCreateType = CreateHabitType.WATER },
+                        onAddWater = callbacks.onAddWater,
+                        onUndoWater = callbacks.onUndoWater,
+                    )
+                }
             }
         }
 
         // Upper Zone 2: Slim Medication Card
         state.medCard?.let { med ->
             item(key = "widget_med_${med.habitId}") {
-                MedWidgetCard(
-                    med = med,
-                    onToggleSlot = callbacks.onToggleMedSlot,
-                    onManageClick = { showMedManageSheet = true },
-                )
+                LoopLogSwipeActionContainer(
+                    onEdit = { showMedManageSheet = true },
+                    onDelete = { callbacks.onDeleteHabit(med.habitId) },
+                ) {
+                    MedWidgetCard(
+                        med = med,
+                        onToggleSlot = callbacks.onToggleMedSlot,
+                        onManageClick = { showMedManageSheet = true },
+                        onDeleteSlot = callbacks.onDeleteMedSlot,
+                    )
+                }
             }
         }
 
@@ -176,15 +188,21 @@ fun HabitsHomeScreen(
             items = state.pinnedNumericals,
             key = { item -> "widget_num_${item.habitId}" },
         ) { item ->
-            PinnedNumericalCard(
-                item = item,
-                onBump = { callbacks.onBumpNumerical(item.habitId, item.step) },
-                onEditClick = {
-                    state.matrixHabits.firstOrNull { it.habitId == item.habitId }?.let {
-                        editingMatrixHabit = it
-                    }
-                },
-            )
+            val editAction: () -> Unit = {
+                state.matrixHabits.firstOrNull { it.habitId == item.habitId }?.let {
+                    editingMatrixHabit = it
+                }
+            }
+            LoopLogSwipeActionContainer(
+                onEdit = editAction,
+                onDelete = { callbacks.onDeleteHabit(item.habitId) },
+            ) {
+                PinnedNumericalCard(
+                    item = item,
+                    onBump = { callbacks.onBumpNumerical(item.habitId, item.step) },
+                    onEditClick = editAction,
+                )
+            }
         }
 
         val isCompletelyEmpty = state.waterCard == null &&
@@ -469,6 +487,7 @@ private fun MedWidgetCard(
     med: MedCardUi,
     onToggleSlot: (String) -> Unit,
     onManageClick: () -> Unit,
+    onDeleteSlot: (String) -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -575,15 +594,21 @@ private fun MedWidgetCard(
                 )
             } else {
                 med.slots.forEach { slot ->
-                    MedSlotRow(
-                        planTime = slot.planTime,
-                        sceneLabel = slot.sceneLabel,
-                        itemsSummary = slot.itemsSummary,
-                        done = slot.done,
-                        actualTime = slot.actualTime,
-                        isDue = slot.isDue,
-                        onToggle = { onToggleSlot(slot.id) },
-                    )
+                    LoopLogSwipeActionContainer(
+                        cornerRadius = 13.dp,
+                        onEdit = onManageClick,
+                        onDelete = { onDeleteSlot(slot.id) },
+                    ) {
+                        MedSlotRow(
+                            planTime = slot.planTime,
+                            sceneLabel = slot.sceneLabel,
+                            itemsSummary = slot.itemsSummary,
+                            done = slot.done,
+                            actualTime = slot.actualTime,
+                            isDue = slot.isDue,
+                            onToggle = { onToggleSlot(slot.id) },
+                        )
+                    }
                 }
             }
         }
@@ -797,33 +822,32 @@ private fun HabitMatrixCard(
     var manageRowsMode by remember { mutableStateOf(false) }
 
     LoopLogCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pointerInput(state.windowEndDate, state.todayDate) {
-                detectHorizontalDragGestures(
-                    onDragStart = { accumulatedDrag = 0f },
-                    onHorizontalDrag = { _, dragAmount ->
-                        accumulatedDrag += dragAmount
-                    },
-                    onDragCancel = { accumulatedDrag = 0f },
-                    onDragEnd = {
-                        when {
-                            accumulatedDrag > swipeThresholdPx -> callbacks.onShiftWindow(-1)
-                            accumulatedDrag < -swipeThresholdPx && canShiftForward -> {
-                                callbacks.onShiftWindow(1)
-                            }
-                        }
-                        accumulatedDrag = 0f
-                    },
-                )
-            },
+        modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
     ) {
         Column {
-            // Shared 5-Day Date Ruler
+            // Shared 5-Day Date Ruler (horizontal drag scoped here so rows swipe left cleanly!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pointerInput(state.windowEndDate, state.todayDate) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { accumulatedDrag = 0f },
+                            onHorizontalDrag = { _, dragAmount ->
+                                accumulatedDrag += dragAmount
+                            },
+                            onDragCancel = { accumulatedDrag = 0f },
+                            onDragEnd = {
+                                when {
+                                    accumulatedDrag > swipeThresholdPx -> callbacks.onShiftWindow(-1)
+                                    accumulatedDrag < -swipeThresholdPx && canShiftForward -> {
+                                        callbacks.onShiftWindow(1)
+                                    }
+                                }
+                                accumulatedDrag = 0f
+                            },
+                        )
+                    }
                     .padding(bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -913,20 +937,32 @@ private fun HabitMatrixCard(
                 }
             } else {
                 visibleHabits.forEachIndexed { rowIndex, habit ->
-                    HabitMatrixRowItem(
-                        habit = habit,
-                        dates = state.dates,
-                        todayDate = state.todayDate,
-                        trainEnabled = state.trainEnabled,
-                        manageMode = manageRowsMode,
-                        onToggleDay = callbacks.onToggleHabitDay,
-                        onShowHint = callbacks.onShowHint,
-                        onQuickStartWorkout = callbacks.onQuickStartWorkout,
-                        onEditClick = {
+                    LoopLogSwipeActionContainer(
+                        cornerRadius = 14.dp,
+                        onEdit = {
                             manageRowsMode = false
                             onEditHabit(habit)
                         },
-                    )
+                        onDelete = {
+                            manageRowsMode = false
+                            callbacks.onDeleteHabit(habit.habitId)
+                        },
+                    ) {
+                        HabitMatrixRowItem(
+                            habit = habit,
+                            dates = state.dates,
+                            todayDate = state.todayDate,
+                            trainEnabled = state.trainEnabled,
+                            manageMode = manageRowsMode,
+                            onToggleDay = callbacks.onToggleHabitDay,
+                            onShowHint = callbacks.onShowHint,
+                            onQuickStartWorkout = callbacks.onQuickStartWorkout,
+                            onEditClick = {
+                                manageRowsMode = false
+                                onEditHabit(habit)
+                            },
+                        )
+                    }
                     if (rowIndex < visibleHabits.lastIndex) {
                         HorizontalDivider(color = colors.borderSubtle)
                     }
@@ -1001,6 +1037,7 @@ private fun HabitMatrixRowItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(colors.surface)
             .padding(vertical = 7.dp),
     ) {
         Row(

@@ -39,6 +39,7 @@ import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
 import com.wtiaw.looplog.designsystem.LoopLogMoreEditButton
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
+import com.wtiaw.looplog.designsystem.LoopLogSwipeActionContainer
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.StopwatchIcon
 import com.wtiaw.looplog.designsystem.rememberSeamlessPulse
@@ -189,11 +190,16 @@ fun TrainHubScreen(
                 items = state.templates,
                 key = { "template_${it.id}" },
             ) { template ->
-                TemplateCard(
-                    template = template,
-                    onStart = { callbacks.onStartTemplate(template.id) },
-                    onManage = { managingTemplate = template },
-                )
+                LoopLogSwipeActionContainer(
+                    onEdit = { managingTemplate = template },
+                    onDelete = { callbacks.onDeleteTemplate(template.id) },
+                ) {
+                    TemplateCard(
+                        template = template,
+                        onStart = { callbacks.onStartTemplate(template.id) },
+                        onManage = { managingTemplate = template },
+                    )
+                }
             }
         }
 

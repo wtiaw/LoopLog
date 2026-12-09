@@ -88,10 +88,10 @@ private data class GuideSlideSpec(
 
 private val GUIDE_SLIDES = listOf(
     GuideSlideSpec(
-        tag = "习惯打卡",
-        title = "单击今日打卡，点 ··· 统一编辑",
-        description = "5 日矩阵一目了然：单击最右侧「今」立刻打勾，长按过去日期可补卡；所有卡片右上角统一的 ··· 按钮都可直接修改与删除。",
-        tip = "提示：右滑日期标尺可随时回看更早记录",
+        tag = "习惯打卡与左滑编辑",
+        title = "单击今日打卡 · 左滑编辑与删除",
+        description = "5 日矩阵一目了然：单击最右侧「今」立刻打勾，长按过去日期补卡；在任意卡片或条目上向左滑动，立刻露出「编辑 / 删除」操作按钮。",
+        tip = "提示：卡片右上角 ··· 同样可直达编辑；滑动日期标尺回看历史",
     ),
     GuideSlideSpec(
         tag = "日常组件",
@@ -293,29 +293,24 @@ private fun GuideHabitDemoAnimation() {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     var todayDone by remember { mutableStateOf(false) }
-    var highlightEdit by remember { mutableStateOf(false) }
+    var swipedOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
             todayDone = false
-            highlightEdit = false
-            delay(900L)
+            swipedOpen = false
+            delay(850L)
             todayDone = true
-            delay(1100L)
-            highlightEdit = true
-            delay(1300L)
+            delay(1000L)
+            swipedOpen = true
+            delay(1500L)
         }
     }
 
-    val pulseTransition = rememberInfiniteTransition(label = "EditPulse")
-    val pulseScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(650, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "EditPulseScale",
+    val slideOffsetDp by animateDpAsState(
+        targetValue = if (swipedOpen) (-124).dp else 0.dp,
+        animationSpec = LoopLogMotion.bottomNavSpring(),
+        label = "GuideSwipeDemoOffset",
     )
 
     Column(
@@ -333,31 +328,11 @@ private fun GuideHabitDemoAnimation() {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier.graphicsLayer {
-                                val s = if (highlightEdit) pulseScale else 1f
-                                scaleX = s
-                                scaleY = s
-                            },
-                        ) {
-                            LoopLogMoreEditButton(
-                                onClick = {},
-                                containerColor = if (highlightEdit) colors.habitSoft else colors.surfaceMuted,
-                                contentColor = if (highlightEdit) colors.habit else colors.textSecondary,
-                            )
-                        }
-                        AnimatedVisibility(visible = highlightEdit) {
-                            Text(
-                                text = "点 ··· 统一编辑",
-                                style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
-                                color = colors.habit,
-                            )
-                        }
-                    }
+                    Text(
+                        text = "‹  ›",
+                        style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.textMuted,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("12/5", "12/6", "12/7", "12/8", "今").forEachIndexed { idx, label ->
                             Text(
@@ -371,47 +346,92 @@ private fun GuideHabitDemoAnimation() {
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // Animated left-swipe reveal demo
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp)),
                 ) {
-                    Box(
+                    // Action buttons revealed on right
+                    Row(
                         modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.habitSoft),
-                        contentAlignment = Alignment.Center,
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        HabitCheckIcon(size = 15.dp, tint = colors.habit)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(colors.habit)
+                                .padding(horizontal = 13.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "编辑",
+                                style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                color = colors.onAccent,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(colors.danger)
+                                .padding(horizontal = 13.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "删除",
+                                style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.White,
+                            )
+                        }
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "睡前阅读",
-                            style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary,
-                        )
-                        Text(
-                            text = if (todayDone) "连续 5 天" else "每天",
-                            style = typography.caption,
-                            color = colors.textSecondary,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(4) {
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { translationX = slideOffsetDp.toPx() }
+                            .background(colors.surface)
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.habitSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            HabitCheckIcon(size = 15.dp, tint = colors.habit)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "睡前阅读",
+                                style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = if (todayDone) "连续 5 天" else "每天",
+                                style = typography.caption,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(4) {
+                                LoopCheckCell(
+                                    state = LoopCheckState.DONE,
+                                    accentColor = colors.habit,
+                                    size = 26.dp,
+                                    onClick = {},
+                                )
+                            }
                             LoopCheckCell(
-                                state = LoopCheckState.DONE,
+                                state = if (todayDone) LoopCheckState.DONE else LoopCheckState.TODAY_TODO,
                                 accentColor = colors.habit,
                                 size = 26.dp,
                                 onClick = {},
                             )
                         }
-                        LoopCheckCell(
-                            state = if (todayDone) LoopCheckState.DONE else LoopCheckState.TODAY_TODO,
-                            accentColor = colors.habit,
-                            size = 26.dp,
-                            onClick = {},
-                        )
                     }
                 }
             }
@@ -419,7 +439,7 @@ private fun GuideHabitDemoAnimation() {
 
         AnimatedContent(
             targetState = when {
-                highlightEdit -> "点右上角 ··· 随时改名 / 改频率 / 删除"
+                swipedOpen -> "← 左滑立刻露出「编辑 / 删除」"
                 todayDone -> "✓ 单击今日格立刻打卡"
                 else -> "准备打卡..."
             },
