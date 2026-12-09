@@ -995,17 +995,20 @@ export struct TrackTab {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.palette().textPrimary)
             Blank()
-            Button('⚙️')
-              .fontSize(16)
-              .width(38)
-              .height(38)
-              .backgroundColor(this.palette().surface)
-              .borderRadius(19)
-              .border({ width: 1, color: this.palette().borderSubtle })
-              .onClick(() => {
-                this.syncProfileDrafts();
-                this.showSettingsSheet = true;
-              })
+            Stack({ alignContent: Alignment.Center }) {
+              SymbolGlyph($r('sys.symbol.gearshape'))
+                .fontSize(20)
+                .fontColor([this.palette().textPrimary])
+            }
+            .width(38)
+            .height(38)
+            .borderRadius(19)
+            .backgroundColor(this.palette().surface)
+            .border({ width: 1, color: this.palette().borderSubtle })
+            .onClick(() => {
+              this.syncProfileDrafts();
+              this.showSettingsSheet = true;
+            })
           }
           .width('100%')
           .height(42)

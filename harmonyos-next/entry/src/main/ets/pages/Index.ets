@@ -1204,8 +1204,8 @@ struct Index {
         .linearGradient({
           angle: 180,
           colors: [
-            ['#00000000', 0.0],
-            [this.getPalette().canvas, 0.48],
+            [this.getPalette().isDark ? '#001D1916' : '#00FBF8F3', 0.0],
+            [this.getPalette().canvas, 0.52],
             [this.getPalette().canvas, 1.0],
           ],
         })
