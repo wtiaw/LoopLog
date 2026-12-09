@@ -2237,7 +2237,6 @@ export struct TrainTab {
           dragBar: true,
           showClose: false,
           backgroundColor: this.getPalette().surface,
-          cornerRadius: { topLeft: 26, topRight: 26 },
         })
 
       Column()
@@ -2248,7 +2247,6 @@ export struct TrainTab {
           dragBar: true,
           showClose: false,
           backgroundColor: this.getPalette().surface,
-          cornerRadius: { topLeft: 26, topRight: 26 },
         })
 
       Column()
@@ -2259,7 +2257,6 @@ export struct TrainTab {
           dragBar: true,
           showClose: false,
           backgroundColor: this.getPalette().surface,
-          cornerRadius: { topLeft: 26, topRight: 26 },
         })
 
       Column()
@@ -2270,7 +2267,6 @@ export struct TrainTab {
           dragBar: true,
           showClose: false,
           backgroundColor: this.getPalette().surface,
-          cornerRadius: { topLeft: 26, topRight: 26 },
         })
 
       Column()
@@ -2281,7 +2277,6 @@ export struct TrainTab {
           dragBar: true,
           showClose: false,
           backgroundColor: this.getPalette().surface,
-          cornerRadius: { topLeft: 26, topRight: 26 },
         })
     }
     .width('100%')

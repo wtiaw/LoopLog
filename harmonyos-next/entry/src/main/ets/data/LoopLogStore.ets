@@ -116,7 +116,7 @@ export class LoopLogStore {
         db.commit();
       } catch (error) {
         db.rollBack();
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       this.records = await this.readRecords(db);
       this.settings = settings;
@@ -186,7 +186,7 @@ export class LoopLogStore {
         await prefs.flush();
       } catch (error) {
         await prefs.put(SETTINGS_KEY, JSON.stringify(this.settings));
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       this.settings = next;
       this.publish();
@@ -567,7 +567,7 @@ export class LoopLogStore {
         db.commit();
       } catch (error) {
         db.rollBack();
-        throw error;
+        throw error instanceof Error ? error : new Error(String(error));
       }
       this.records = records;
       this.publish();
