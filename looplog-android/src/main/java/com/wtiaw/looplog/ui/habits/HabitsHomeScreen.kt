@@ -1,0 +1,1083 @@
+package com.wtiaw.looplog.ui.habits
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.wtiaw.looplog.designsystem.DumbbellIcon
+import com.wtiaw.looplog.designsystem.HabitCheckIcon
+import com.wtiaw.looplog.designsystem.LoopCheckCell
+import com.wtiaw.looplog.designsystem.LoopCheckState
+import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
+import com.wtiaw.looplog.designsystem.LoopLogCard
+import com.wtiaw.looplog.designsystem.LoopLogMotion
+import com.wtiaw.looplog.designsystem.LoopLogPillButton
+import com.wtiaw.looplog.designsystem.LoopLogTheme
+import com.wtiaw.looplog.designsystem.PillCapsuleIcon
+import com.wtiaw.looplog.designsystem.WaterDropIcon
+import com.wtiaw.looplog.designsystem.WaterWaveProgressBar
+import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
+import com.wtiaw.looplog.workoutcore.bridge.HabitTargetDirection
+import java.time.LocalDate
+
+private val MATRIX_CELL_SIZE = 30.dp
+private val MATRIX_CELL_GAP = 6.dp
+private const val PAST_CELL_HINT = "长按过去日期可补卡或撤销"
+
+@Composable
+fun HabitsHomeScreen(
+    state: HabitsScreenUiState,
+    callbacks: HabitsScreenCallbacks,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+
+    var showWaterLogDrawer by remember { mutableStateOf(false) }
+    var showCreateTypeSheet by remember { mutableStateOf(false) }
+    var pendingCreateType by remember { mutableStateOf<CreateHabitType?>(null) }
+
+    val visibleMatrixHabits = remember(state.matrixHabits, state.trainEnabled) {
+        state.matrixHabits.filter { habit ->
+            !(habit.presetType == HabitPresetType.WORKOUT_LINK && !state.trainEnabled)
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Header: Title + Today Date + "+ 新建"
+        item(key = "habits_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "习惯",
+                        style = typography.display,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = formatHabitHeaderDate(state.todayDate),
+                        style = typography.label,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                LoopLogPillButton(
+                    text = "+ 新建",
+                    onClick = { showCreateTypeSheet = true },
+                    accentColor = colors.habit,
+                )
+            }
+        }
+
+        // Upper Zone 1: Slim 2-Row Water Card
+        state.waterCard?.let { water ->
+            item(key = "widget_water_${water.habitId}") {
+                WaterWidgetCard(
+                    water = water,
+                    onOpenLogs = { showWaterLogDrawer = true },
+                    onAddWater = callbacks.onAddWater,
+                    onUndoWater = callbacks.onUndoWater,
+                )
+            }
+        }
+
+        // Upper Zone 2: Slim Medication Card
+        state.medCard?.let { med ->
+            item(key = "widget_med_${med.habitId}") {
+                MedWidgetCard(
+                    med = med,
+                    onToggleSlot = callbacks.onToggleMedSlot,
+                )
+            }
+        }
+
+        // Upper Zone 3: Pinned Numerical Cards
+        items(
+            items = state.pinnedNumericals,
+            key = { item -> "widget_num_${item.habitId}" },
+        ) { item ->
+            PinnedNumericalCard(
+                item = item,
+                onBump = { callbacks.onBumpNumerical(item.habitId, item.step) },
+            )
+        }
+
+        // Lower Zone: Shared 5-Day Date Ruler + Loop Matrix
+        item(key = "habits_matrix_card") {
+            HabitMatrixCard(
+                state = state,
+                visibleHabits = visibleMatrixHabits,
+                callbacks = callbacks,
+            )
+        }
+    }
+
+    if (showWaterLogDrawer && state.waterCard != null) {
+        WaterLogDrawerSheet(
+            water = state.waterCard,
+            onDeleteLog = callbacks.onDeleteWaterLog,
+            onDismiss = { showWaterLogDrawer = false },
+        )
+    }
+
+    if (showCreateTypeSheet) {
+        CreateHabitTypeSheet(
+            trainEnabled = state.trainEnabled,
+            hasWaterWidget = state.hasWaterWidget,
+            hasMedWidget = state.hasMedWidget,
+            hasWorkoutLink = state.hasWorkoutLink,
+            onSelectType = { type ->
+                showCreateTypeSheet = false
+                pendingCreateType = type
+            },
+            onDismiss = { showCreateTypeSheet = false },
+        )
+    }
+
+    pendingCreateType?.let { type ->
+        CreateHabitConfigSheet(
+            type = type,
+            userWeightKg = state.userWeightKg,
+            existingWaterCard = state.waterCard,
+            onSave = { payload ->
+                callbacks.onCreateOrUpdateHabit(payload)
+                pendingCreateType = null
+            },
+            onDismiss = { pendingCreateType = null },
+        )
+    }
+}
+
+@Composable
+private fun WaterWidgetCard(
+    water: WaterCardUi,
+    onOpenLogs: () -> Unit,
+    onAddWater: (Int) -> Unit,
+    onUndoWater: () -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val animatedMl by animateIntAsState(
+        targetValue = water.todayMl,
+        animationSpec = LoopLogMotion.waterFillSpring(),
+        label = "WaterMlCount",
+    )
+    val progress = if (water.targetMl > 0) {
+        (water.todayMl.toFloat() / water.targetMl.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val steps = remember(water.steps) {
+        val base = water.steps.filter { it > 0 }
+        when {
+            base.size >= 3 -> base.take(3)
+            base.size == 2 -> base + 500
+            base.size == 1 -> base + listOf(300, 500)
+            else -> listOf(200, 300, 500)
+        }
+    }
+
+    LoopLogCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Row 1: Clickable header opening WaterLogDrawerSheet
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = onOpenLogs)
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(colors.waterSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WaterDropIcon(size = 18.dp, tint = colors.water)
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "每日喝水",
+                            style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = "$animatedMl / ${water.targetMl} ml ›",
+                            style = typography.numericBody,
+                            color = colors.water,
+                        )
+                    }
+                    WaterWaveProgressBar(
+                        progress = progress,
+                        height = 11.dp,
+                    )
+                }
+            }
+
+            // Row 2: 3 customizable step pills + undo button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LoopLogPillButton(
+                    text = "+${steps[0]}",
+                    onClick = { onAddWater(steps[0]) },
+                    modifier = Modifier.weight(1f),
+                    style = LoopLogButtonStyle.SOFT_OUTLINED,
+                    accentColor = colors.water,
+                    softAccentColor = colors.waterSoft,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                )
+                LoopLogPillButton(
+                    text = "+${steps[1]} ml",
+                    onClick = { onAddWater(steps[1]) },
+                    modifier = Modifier.weight(1f),
+                    style = LoopLogButtonStyle.PRIMARY,
+                    accentColor = colors.water,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                )
+                LoopLogPillButton(
+                    text = "+${steps[2]}",
+                    onClick = { onAddWater(steps[2]) },
+                    modifier = Modifier.weight(1f),
+                    style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                )
+                LoopLogPillButton(
+                    text = "↺",
+                    onClick = onUndoWater,
+                    enabled = water.logs.isNotEmpty(),
+                    style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedWidgetCard(
+    med: MedCardUi,
+    onToggleSlot: (String) -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val doneCount = remember(med.slots) { med.slots.count { it.done } }
+
+    LoopLogCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.medSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PillCapsuleIcon(size = 18.dp, tint = colors.med)
+                    }
+                    Text(
+                        text = "定时用药",
+                        style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.textPrimary,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.medSoft)
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = "$doneCount / ${med.slots.size}",
+                        style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                        color = colors.med,
+                    )
+                }
+            }
+
+            if (med.slots.isEmpty()) {
+                Text(
+                    text = "暂无用药时段",
+                    style = typography.caption,
+                    color = colors.textMuted,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            } else {
+                med.slots.forEach { slot ->
+                    MedSlotRow(
+                        planTime = slot.planTime,
+                        sceneLabel = slot.sceneLabel,
+                        itemsSummary = slot.itemsSummary,
+                        done = slot.done,
+                        actualTime = slot.actualTime,
+                        isDue = slot.isDue,
+                        onToggle = { onToggleSlot(slot.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MedSlotRow(
+    planTime: String,
+    sceneLabel: String,
+    itemsSummary: String,
+    done: Boolean,
+    actualTime: String?,
+    isDue: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val targetBg = when {
+        done -> colors.habitSoft
+        isDue -> colors.workoutSoft
+        else -> colors.surfaceMuted
+    }
+    val rowBg by animateColorAsState(targetValue = targetBg, label = "MedSlotBg")
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(rowBg)
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FlowRow(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = planTime,
+                style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                color = colors.textPrimary,
+            )
+            Text(
+                text = sceneLabel,
+                style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.textSecondary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.surface.copy(alpha = 0.72f))
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+            Text(
+                text = itemsSummary,
+                style = typography.label,
+                color = colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        if (done) {
+            Text(
+                text = "✓ ${actualTime?.takeIf { it.isNotBlank() } ?: planTime}",
+                style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                color = colors.habit,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        } else {
+            LoopLogPillButton(
+                text = "服药",
+                onClick = onToggle,
+                style = if (isDue) LoopLogButtonStyle.PRIMARY else LoopLogButtonStyle.MUTED,
+                accentColor = colors.workout,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PinnedNumericalCard(
+    item: PinnedNumericalUi,
+    onBump: () -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val isExceededAtMost = item.direction == HabitTargetDirection.AT_MOST &&
+        item.todayValue > item.targetValue
+    val accent = if (isExceededAtMost) colors.danger else colors.habit
+    val track = if (isExceededAtMost) colors.workoutSoft else colors.habitSoft
+    val progress = if (item.targetValue > 0.0) {
+        (item.todayValue / item.targetValue).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val dirLabel = if (item.direction == HabitTargetDirection.AT_MOST) "上限" else "目标"
+
+    LoopLogCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = item.name,
+                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "${formatHabitNumber(item.todayValue)} / ${formatHabitNumber(item.targetValue)} ${item.unit} ($dirLabel)",
+                    style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                    color = accent,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                WaterWaveProgressBar(
+                    progress = progress,
+                    modifier = Modifier.weight(1f),
+                    height = 9.dp,
+                    fillColor = accent,
+                    trackColor = track,
+                    animateWave = false,
+                )
+                LoopLogPillButton(
+                    text = "+${formatHabitNumber(item.step)} ${item.unit}",
+                    onClick = onBump,
+                    accentColor = colors.habit,
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitMatrixCard(
+    state: HabitsScreenUiState,
+    visibleHabits: List<MatrixHabitUi>,
+    callbacks: HabitsScreenCallbacks,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val canShiftForward = state.windowEndDate < state.todayDate
+    val swipeThresholdPx = with(LocalDensity.current) { 44.dp.toPx() }
+    var accumulatedDrag by remember { mutableFloatStateOf(0f) }
+
+    LoopLogCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(state.windowEndDate, state.todayDate) {
+                detectHorizontalDragGestures(
+                    onDragStart = { accumulatedDrag = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        accumulatedDrag += dragAmount
+                    },
+                    onDragCancel = { accumulatedDrag = 0f },
+                    onDragEnd = {
+                        when {
+                            accumulatedDrag > swipeThresholdPx -> callbacks.onShiftWindow(-1)
+                            accumulatedDrag < -swipeThresholdPx && canShiftForward -> {
+                                callbacks.onShiftWindow(1)
+                            }
+                        }
+                        accumulatedDrag = 0f
+                    },
+                )
+            },
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Column {
+            // Shared 5-Day Date Ruler
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RulerNavButton(
+                        symbol = "‹",
+                        enabled = true,
+                        onClick = { callbacks.onShiftWindow(-1) },
+                    )
+                    RulerNavButton(
+                        symbol = "›",
+                        enabled = canShiftForward,
+                        onClick = { callbacks.onShiftWindow(1) },
+                    )
+                    AnimatedVisibility(
+                        visible = canShiftForward,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colors.habitSoft)
+                                .clickable(role = Role.Button, onClick = callbacks.onResetWindowToToday)
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = "回今日",
+                                style = typography.caption.copy(
+                                    fontSize = 10.spCompat(),
+                                    fontWeight = FontWeight.ExtraBold,
+                                ),
+                                color = colors.habit,
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(MATRIX_CELL_GAP)) {
+                    for (idx in 0 until 5) {
+                        val cellDate = state.dates.getOrNull(idx)
+                        val isToday = cellDate != null && cellDate == state.todayDate
+                        val label = state.dateLabels.getOrNull(idx) ?: when {
+                            isToday -> "今"
+                            cellDate != null -> "${cellDate.monthValue}/${cellDate.dayOfMonth}"
+                            else -> ""
+                        }
+                        Text(
+                            text = label,
+                            modifier = Modifier.width(MATRIX_CELL_SIZE),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            style = typography.caption.copy(
+                                fontSize = 10.spCompat(),
+                                fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Bold,
+                            ),
+                            color = if (isToday) colors.habit else colors.textMuted,
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.borderSubtle)
+
+            if (visibleHabits.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "暂无习惯，点击右上角 + 新建",
+                        style = typography.label,
+                        color = colors.textMuted,
+                    )
+                }
+            } else {
+                visibleHabits.forEachIndexed { rowIndex, habit ->
+                    HabitMatrixRowItem(
+                        habit = habit,
+                        dates = state.dates,
+                        todayDate = state.todayDate,
+                        trainEnabled = state.trainEnabled,
+                        onToggleDay = callbacks.onToggleHabitDay,
+                        onShowHint = callbacks.onShowHint,
+                        onQuickStartWorkout = callbacks.onQuickStartWorkout,
+                    )
+                    if (rowIndex < visibleHabits.lastIndex) {
+                        HorizontalDivider(color = colors.borderSubtle)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RulerNavButton(
+    symbol: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .alpha(if (enabled) 1f else 0.35f)
+            .clip(CircleShape)
+            .background(colors.surfaceMuted)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = symbol,
+            style = LoopLogTheme.typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+            color = colors.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun HabitMatrixRowItem(
+    habit: MatrixHabitUi,
+    dates: List<LocalDate>,
+    todayDate: LocalDate,
+    trainEnabled: Boolean,
+    onToggleDay: (Long, LocalDate) -> Unit,
+    onShowHint: (String) -> Unit,
+    onQuickStartWorkout: (String?) -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+
+    val accentColor = remember(habit.accentColorHex, habit.presetType, colors) {
+        habit.accentColorHex?.let { Color(it) } ?: when (habit.presetType) {
+            HabitPresetType.WORKOUT_LINK -> colors.workout
+            HabitPresetType.STANDARD_NUM -> colors.med
+            HabitPresetType.HYDRATION -> colors.water
+            HabitPresetType.MEDICATION -> colors.med
+            HabitPresetType.STANDARD_BOOL -> colors.habit
+        }
+    }
+    val badgeBg = remember(habit.accentColorHex, habit.presetType, colors) {
+        if (habit.accentColorHex != null) {
+            accentColor.copy(alpha = 0.14f)
+        } else {
+            when (habit.presetType) {
+                HabitPresetType.WORKOUT_LINK -> colors.workoutSoft
+                HabitPresetType.STANDARD_NUM -> colors.medSoft
+                HabitPresetType.HYDRATION -> colors.waterSoft
+                HabitPresetType.MEDICATION -> colors.medSoft
+                HabitPresetType.STANDARD_BOOL -> colors.habitSoft
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 9.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (habit.presetType) {
+                    HabitPresetType.WORKOUT_LINK -> DumbbellIcon(size = 16.dp, tint = accentColor)
+                    HabitPresetType.HYDRATION -> WaterDropIcon(size = 16.dp, tint = accentColor)
+                    HabitPresetType.MEDICATION -> PillCapsuleIcon(size = 16.dp, tint = accentColor)
+                    else -> HabitCheckIcon(size = 16.dp, tint = accentColor)
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = habit.name,
+                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = habit.meta,
+                    style = typography.caption,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(MATRIX_CELL_GAP)) {
+                for (idx in 0 until 5) {
+                    val cellDate = dates.getOrNull(idx)
+                    val isToday = cellDate != null && cellDate == todayDate
+                    val cellState = habit.cellStates.getOrElse(idx) {
+                        if (isToday) LoopCheckState.TODAY_TODO else LoopCheckState.MISSED
+                    }
+                    LoopCheckCell(
+                        state = cellState,
+                        accentColor = accentColor,
+                        size = MATRIX_CELL_SIZE,
+                        onClick = {
+                            if (cellDate != null && cellDate == todayDate) {
+                                onToggleDay(habit.habitId, cellDate)
+                            } else if (cellDate != null) {
+                                onShowHint(PAST_CELL_HINT)
+                            }
+                        },
+                        onLongClick = if (cellDate != null && cellDate != todayDate) {
+                            { onToggleDay(habit.habitId, cellDate) }
+                        } else {
+                            null
+                        },
+                        contentDescription = "${habit.name} ${cellDate ?: ""}",
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = habit.presetType == HabitPresetType.WORKOUT_LINK &&
+                trainEnabled &&
+                !habit.todayDone,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.workoutSoft)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "推荐 · ${habit.recommendedTemplateName ?: "自由训练"}",
+                    style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.workout,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                )
+                LoopLogPillButton(
+                    text = "▶ 去开练",
+                    onClick = { onQuickStartWorkout(habit.recommendedTemplateName) },
+                    accentColor = colors.workout,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WaterLogDrawerSheet(
+    water: WaterCardUi,
+    onDeleteLog: (logId: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "今日饮水明细",
+                    style = typography.titleSm,
+                    color = colors.textPrimary,
+                )
+                LoopLogPillButton(
+                    text = "关闭",
+                    onClick = onDismiss,
+                    style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(colors.waterSoft)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "累计 ${water.todayMl} ml",
+                    style = typography.numericBody,
+                    color = colors.water,
+                )
+                Text(
+                    text = "目标 ${water.targetMl} ml",
+                    style = typography.numericBody,
+                    color = colors.water,
+                )
+            }
+
+            if (water.logs.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "今天还没有喝水记录",
+                        style = typography.label,
+                        color = colors.textMuted,
+                    )
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    water.logs.forEachIndexed { idx, log ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = log.timeText,
+                                style = typography.numericBody,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = "+${log.ml} ml",
+                                style = typography.numericBody,
+                                color = colors.water,
+                            )
+                            LoopLogPillButton(
+                                text = "删除",
+                                onClick = { onDeleteLog(log.id) },
+                                style = LoopLogButtonStyle.MUTED,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        if (idx < water.logs.lastIndex) {
+                            HorizontalDivider(color = colors.borderSubtle)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+}
+
+private fun Int.spCompat() = androidx.compose.ui.unit.TextUnit(
+    value = this.toFloat(),
+    type = androidx.compose.ui.unit.TextUnitType.Sp,
+)
+
+@Preview(showBackground = true, name = "Habits Home - Light")
+@Composable
+private fun HabitsHomeScreenLightPreview() {
+    LoopLogTheme(darkTheme = false) {
+        Box(modifier = Modifier.background(LoopLogTheme.colors.canvas)) {
+            HabitsHomeScreen(
+                state = sampleHabitsScreenState(),
+                callbacks = HabitsScreenCallbacks(),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Habits Home - Dark")
+@Composable
+private fun HabitsHomeScreenDarkPreview() {
+    LoopLogTheme(darkTheme = true) {
+        Box(modifier = Modifier.background(LoopLogTheme.colors.canvas)) {
+            HabitsHomeScreen(
+                state = sampleHabitsScreenState(),
+                callbacks = HabitsScreenCallbacks(),
+            )
+        }
+    }
+}
+
+private fun sampleHabitsScreenState(): HabitsScreenUiState {
+    val today = LocalDate.of(2026, 12, 9)
+    val dates = (4L downTo 0L).map { today.minusDays(it) }
+    return HabitsScreenUiState(
+        todayDate = today,
+        windowEndDate = today,
+        dateLabels = dates.map { d -> if (d == today) "今" else "${d.monthValue}/${d.dayOfMonth}" },
+        dates = dates,
+        trainEnabled = true,
+        userWeightKg = 71.4,
+        waterCard = WaterCardUi(
+            habitId = 1L,
+            todayMl = 1450,
+            targetMl = 2350,
+            steps = listOf(200, 300, 500),
+            logs = listOf(
+                WaterLogUi("1", "08:10", 350),
+                WaterLogUi("2", "09:15", 300),
+                WaterLogUi("3", "10:40", 500),
+                WaterLogUi("4", "11:30", 300),
+            ),
+        ),
+        medCard = MedCardUi(
+            habitId = 2L,
+            slots = listOf(
+                MedSlotUi("m1", "07:30", "饭前", "护胃药 2粒", done = true, actualTime = "07:34", isDue = false),
+                MedSlotUi("m2", "12:30", "饭后", "维D3 2粒", done = false, actualTime = null, isDue = true),
+                MedSlotUi("m3", "19:00", "饭后", "鱼油 2粒 + 镁 1片", done = false, actualTime = null, isDue = false),
+            ),
+        ),
+        pinnedNumericals = listOf(
+            PinnedNumericalUi(
+                habitId = 3L,
+                name = "背单词",
+                unit = "个",
+                todayValue = 20.0,
+                targetValue = 30.0,
+                direction = HabitTargetDirection.AT_LEAST,
+                step = 10.0,
+            ),
+        ),
+        matrixHabits = listOf(
+            MatrixHabitUi(
+                habitId = 4L,
+                name = "力量训练",
+                meta = "每周 3 次",
+                presetType = HabitPresetType.WORKOUT_LINK,
+                accentColorHex = null,
+                cellStates = listOf(
+                    LoopCheckState.REST,
+                    LoopCheckState.REST,
+                    LoopCheckState.DONE,
+                    LoopCheckState.REST,
+                    LoopCheckState.TODAY_TODO,
+                ),
+                todayDone = false,
+                recommendedTemplateName = "推日 · 胸 / 肩 / 三头",
+            ),
+            MatrixHabitUi(
+                habitId = 5L,
+                name = "睡前阅读",
+                meta = "每天 · 连续 8 天",
+                presetType = HabitPresetType.STANDARD_BOOL,
+                accentColorHex = null,
+                cellStates = List(5) { LoopCheckState.DONE },
+                todayDone = true,
+                recommendedTemplateName = null,
+            ),
+        ),
+        hasWaterWidget = true,
+        hasMedWidget = true,
+        hasWorkoutLink = true,
+    )
+}

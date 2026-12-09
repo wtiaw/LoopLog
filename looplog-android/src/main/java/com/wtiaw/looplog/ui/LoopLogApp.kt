@@ -1,5 +1,8 @@
 package com.wtiaw.looplog.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -21,8 +24,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wtiaw.looplog.data.AppUserSettings
+import com.wtiaw.looplog.data.HabitSystemRepository
 import com.wtiaw.looplog.data.PreferencesRepository
 import com.wtiaw.looplog.data.ThemeMode
 import com.wtiaw.looplog.designsystem.BodyTrendIcon
@@ -32,14 +38,29 @@ import com.wtiaw.looplog.designsystem.LoopLogFloatingBottomBar
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.NavTabItem
 import com.wtiaw.looplog.designsystem.TrackCalendarDotsIcon
+import com.wtiaw.looplog.ui.habits.HabitsHomeScreen
+import com.wtiaw.looplog.ui.habits.HabitsScreenCallbacks
+import com.wtiaw.looplog.ui.habits.HabitsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun LoopLogApp(
     preferencesRepository: PreferencesRepository,
+    habitSystemRepository: HabitSystemRepository,
     onDarkThemeResolved: (Boolean) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val settings by preferencesRepository.settingsFlow.collectAsState(initial = AppUserSettings())
+    val habitsViewModel: HabitsViewModel = viewModel(
+        factory = remember(habitSystemRepository, preferencesRepository) {
+            HabitsViewModel.Factory(habitSystemRepository, preferencesRepository)
+        },
+    )
+    val habitsUiState by habitsViewModel.uiState.collectAsState()
+
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (settings.themeMode) {
         ThemeMode.LIGHT -> false
@@ -54,6 +75,59 @@ fun LoopLogApp(
         val snackbarHostState = remember { SnackbarHostState() }
         var selectedTabId by rememberSaveable { mutableStateOf("habits") }
         var showSettings by remember { mutableStateOf(false) }
+
+        val showMsg: (String) -> Unit = { msg ->
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(msg)
+            }
+        }
+
+        // SAF Document Picker: Import original Loop .db
+        val importLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri: Uri? ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val tempFile = withContext(Dispatchers.IO) {
+                    val out = File(context.cacheDir, "import_loop_${System.currentTimeMillis()}.db")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        out.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("无法读取所选文件")
+                    out
+                }
+                habitsViewModel.importLoopDatabase(tempFile) { _, msg ->
+                    tempFile.delete()
+                    showMsg(msg)
+                }
+            }
+        }
+
+        // SAF Document Creator: Export Loop-compatible .db
+        val exportLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+        ) { uri: Uri? ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val tempFile = File(context.cacheDir, "export_loop_${System.currentTimeMillis()}.db")
+            habitsViewModel.exportLoopDatabase(tempFile) { ok, msg ->
+                if (!ok) {
+                    tempFile.delete()
+                    showMsg(msg)
+                    return@exportLoopDatabase
+                }
+                scope.launch {
+                    val writeResult = withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { output ->
+                                tempFile.inputStream().use { input -> input.copyTo(output) }
+                            } ?: error("无法写入目标路径")
+                        }.also { tempFile.delete() }
+                    }
+                    writeResult.onSuccess { showMsg(msg) }
+                        .onFailure { showMsg("导出写入失败：${it.message}") }
+                }
+            }
+        }
 
         val visibleTabs = buildList {
             add(
@@ -101,18 +175,28 @@ fun LoopLogApp(
             )
         }
 
-        // Fall back to habits if active module was toggled off in settings
         LaunchedEffect(visibleTabs.map { it.id }) {
             if (visibleTabs.none { it.id == selectedTabId }) {
                 selectedTabId = "habits"
             }
         }
 
-        val showMsg: (String) -> Unit = { msg ->
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(msg)
-            }
+        val habitsCallbacks = remember(habitsViewModel, settings.modules.trainEnabled) {
+            HabitsScreenCallbacks(
+                onAddWater = { ml -> habitsViewModel.addWater(ml) { err -> err?.let(showMsg) } },
+                onUndoWater = { habitsViewModel.undoWater { err -> err?.let(showMsg) } },
+                onDeleteWaterLog = { id -> habitsViewModel.deleteWaterLog(id) { err -> err?.let(showMsg) } },
+                onToggleMedSlot = { slotId -> habitsViewModel.toggleMedSlot(slotId) { err -> err?.let(showMsg) } },
+                onBumpNumerical = { id, delta -> habitsViewModel.bumpNumerical(id, delta) { err -> err?.let(showMsg) } },
+                onShiftWindow = { delta -> habitsViewModel.shiftWindow(delta) },
+                onResetWindowToToday = { habitsViewModel.resetWindowToToday() },
+                onToggleHabitDay = { id, date -> habitsViewModel.toggleHabitDay(id, date) { err -> err?.let(showMsg) } },
+                onQuickStartWorkout = {
+                    if (settings.modules.trainEnabled) selectedTabId = "train"
+                },
+                onCreateOrUpdateHabit = { payload -> habitsViewModel.createOrUpdateHabit(payload, showMsg) },
+                onShowHint = showMsg,
+            )
         }
 
         Box(
@@ -127,12 +211,9 @@ fun LoopLogApp(
                 modifier = Modifier.fillMaxSize(),
             ) { tabId ->
                 when (tabId) {
-                    "habits" -> HabitsTabScreen(
-                        trainEnabled = settings.modules.trainEnabled,
-                        onQuickStartTrain = {
-                            if (settings.modules.trainEnabled) selectedTabId = "train"
-                        },
-                        onShowMessage = showMsg,
+                    "habits" -> HabitsHomeScreen(
+                        state = habitsUiState,
+                        callbacks = habitsCallbacks,
                     )
                     "train" -> TrainTabScreen(onShowMessage = showMsg)
                     "body" -> BodyTabScreen(settings = settings, onShowMessage = showMsg)
@@ -186,6 +267,14 @@ fun LoopLogApp(
                 },
                 onProfileSave = { h, w ->
                     scope.launch { preferencesRepository.updateProfile(h, w) }
+                },
+                onImportLoopDb = {
+                    showSettings = false
+                    importLauncher.launch(arrayOf("*/*"))
+                },
+                onExportLoopDb = {
+                    showSettings = false
+                    exportLauncher.launch("uhabits-looplog-backup.db")
                 },
             )
         }

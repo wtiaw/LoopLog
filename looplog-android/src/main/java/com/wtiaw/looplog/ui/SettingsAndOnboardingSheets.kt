@@ -112,6 +112,8 @@ fun SettingsBottomSheet(
     onTrainToggle: (Boolean) -> Unit,
     onBodyToggle: (Boolean) -> Unit,
     onProfileSave: (heightCm: Float, targetWeightKg: Float) -> Unit,
+    onImportLoopDb: () -> Unit,
+    onExportLoopDb: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -227,6 +229,27 @@ fun SettingsBottomSheet(
                 )
             }
 
+            SectionLabel("数据与备份")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LoopLogPillButton(
+                    text = "导入 Loop (.db)",
+                    onClick = onImportLoopDb,
+                    modifier = Modifier.weight(1f),
+                    style = LoopLogButtonStyle.SOFT_OUTLINED,
+                    accentColor = colors.habit,
+                    softAccentColor = colors.habitSoft,
+                )
+                LoopLogPillButton(
+                    text = "导出备份 (.db)",
+                    onClick = onExportLoopDb,
+                    modifier = Modifier.weight(1f),
+                    style = LoopLogButtonStyle.MUTED,
+                )
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
@@ -279,6 +302,9 @@ private fun ModuleToggleRow(
             colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.onAccent,
                 checkedTrackColor = colors.habit,
+                disabledCheckedThumbColor = colors.onAccent.copy(alpha = 0.92f),
+                disabledCheckedTrackColor = colors.habit.copy(alpha = 0.45f),
+                disabledCheckedBorderColor = colors.habit.copy(alpha = 0.25f),
             ),
         )
     }
