@@ -262,10 +262,10 @@ fun HabitEditorSheet(
         mutableStateOf(existingSlot?.minute?.toString()?.padStart(2, '0') ?: "30")
     }
     var medDraftItems by remember(request) {
-        val initial = existingSlot?.items?.takeIf { it.isNotEmpty() }
-            ?: existingSlot?.itemsSummary?.takeIf { it.isNotBlank() }?.let { listOf(MedItemInput(it, "")) }
-            ?: listOf(MedItemInput())
-        mutableStateOf(initial)
+        val initialItem = existingSlot?.items?.firstOrNull()
+            ?: existingSlot?.itemsSummary?.takeIf { it.isNotBlank() }?.let { MedItemInput(it, "") }
+            ?: MedItemInput()
+        mutableStateOf(listOf(initialItem))
     }
     // null = 长期每日, >0 = N天疗程, -1 = 保持当前疗程截止日期
     var medCourseSelection by remember(request) {
@@ -296,16 +296,18 @@ fun HabitEditorSheet(
     val parsedMedHour = (medHourText.toIntOrNull() ?: (existingSlot?.hour ?: 21)).coerceIn(0, 23)
     val parsedMedMinute = (medMinuteText.toIntOrNull() ?: (existingSlot?.minute ?: 30)).coerceIn(0, 59)
 
-    val validMedItems = medDraftItems.filter { it.name.isNotBlank() }
-    val medPreviewSummary = validMedItems.joinToString(" + ") { item ->
-        if (item.amount.isNotBlank()) "${item.name.trim()} ${item.amount.trim()}" else item.name.trim()
-    }
+    val singleMedItem = medDraftItems.firstOrNull()
+        ?.takeIf { it.name.isNotBlank() }
+        ?.let { MedItemInput(name = it.name.trim(), amount = it.amount.trim()) }
+    val medPreviewSummary = singleMedItem?.let { item ->
+        if (item.amount.isNotBlank()) "${item.name} ${item.amount}" else item.name
+    }.orEmpty()
 
     val canSave = when (type) {
         CreateHabitType.BOOL -> boolName.isNotBlank()
         CreateHabitType.NUM -> numName.isNotBlank() && numUnit.isNotBlank() && parsedNumTarget > 0.0 && parsedNumStep > 0.0
         CreateHabitType.WATER -> parsedWaterTarget > 0 && parsedWaterSteps.all { it > 0 }
-        CreateHabitType.MED -> validMedItems.isNotEmpty()
+        CreateHabitType.MED -> singleMedItem != null
         CreateHabitType.WORKOUT_LINK -> true
     }
 
@@ -632,7 +634,9 @@ fun HabitEditorSheet(
                         SheetFieldLabel("药物与数量")
                         MedItemsTwoFieldEditor(
                             items = medDraftItems,
-                            onItemsChange = { medDraftItems = it },
+                            onItemsChange = { updated ->
+                                medDraftItems = listOf(updated.firstOrNull() ?: MedItemInput())
+                            },
                         )
                     }
 
@@ -733,15 +737,18 @@ fun HabitEditorSheet(
                             targetMl = parsedWaterTarget,
                             steps = parsedWaterSteps,
                         )
-                        CreateHabitType.MED -> CreateHabitPayload.AddMedSlot(
-                            hour = parsedMedHour,
-                            minute = parsedMedMinute,
-                            sceneTag = medSceneTag,
-                            items = validMedItems,
-                            courseDays = if (medCourseSelection == -1) null else medCourseSelection,
-                            editingSlotId = existingSlot?.id,
-                            preserveCourseEndDateIso = if (medCourseSelection == -1) existingCourseEndDateIso else null,
-                        )
+                        CreateHabitType.MED -> {
+                            val item = requireNotNull(singleMedItem)
+                            CreateHabitPayload.AddMedSlot(
+                                hour = parsedMedHour,
+                                minute = parsedMedMinute,
+                                sceneTag = medSceneTag,
+                                items = listOf(item),
+                                courseDays = if (medCourseSelection == -1) null else medCourseSelection,
+                                editingSlotId = existingSlot?.id,
+                                preserveCourseEndDateIso = if (medCourseSelection == -1) existingCourseEndDateIso else null,
+                            )
+                        }
                         CreateHabitType.WORKOUT_LINK -> CreateHabitPayload.SaveWorkoutLink(
                             weeklyTarget = workoutWeeklyTarget,
                             triggerScope = workoutScope,

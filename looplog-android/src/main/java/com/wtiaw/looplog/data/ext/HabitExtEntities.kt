@@ -27,7 +27,7 @@ data class HabitMetaExtEntity(
     foreignKeys = [
         ForeignKey(HabitMetaExtEntity::class, ["habitId"], ["habitId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index(value = ["habitId", "hour", "minute"], unique = true)],
+    indices = [Index(value = ["habitId", "hour", "minute"], unique = false)],
 )
 data class MedScheduleSlotEntity(
     @PrimaryKey val id: String,

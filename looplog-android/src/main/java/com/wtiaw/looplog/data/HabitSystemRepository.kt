@@ -472,22 +472,17 @@ class HabitSystemRepository internal constructor(
         items: List<MedItemInput>,
         slotId: String? = null,
     ): String {
-        val slots = meds.slotsWithItems(habitId)
-        val atTime = slots.firstOrNull { it.slot.hour == hour && it.slot.minute == minute }
-        val current = if (slotId == null) atTime else {
-            require(atTime == null || atTime.slot.id == slotId) { "Another medication slot uses that time" }
+        val current = if (slotId == null) {
+            null
+        } else {
+            val slots = meds.slotsWithItems(habitId)
             requireNotNull(slots.firstOrNull { it.slot.id == slotId }) { "Unknown medication slot $slotId" }
         }
         val id = current?.slot?.id ?: newId()
-        val merged = if (slotId == null && current != null) {
-            val existing = current.items.sortedBy { it.sortOrder }.map { MedItemInput(it.medName, it.doseText) }
-            (existing + items).distinct()
-        } else {
-            items.distinct()
-        }
+        val persistedItems = items.distinct()
         meds.upsertSlot(MedScheduleSlotEntity(id, habitId, hour, minute, sceneTag, current?.slot?.enabled ?: true))
         meds.deleteItems(id)
-        meds.insertItems(merged.mapIndexed { index, item -> MedSlotItemEntity(newId(), id, item.medName, item.doseText, index) })
+        meds.insertItems(persistedItems.mapIndexed { index, item -> MedSlotItemEntity(newId(), id, item.medName, item.doseText, index) })
         return id
     }
 

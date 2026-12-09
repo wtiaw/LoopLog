@@ -4,7 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,7 +16,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,7 +60,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.wtiaw.looplog.designsystem.CheckmarkAnimatedIcon
 import com.wtiaw.looplog.designsystem.DumbbellIcon
 import com.wtiaw.looplog.designsystem.HabitCheckIcon
 import com.wtiaw.looplog.designsystem.LoopCheckCell
@@ -82,6 +91,9 @@ import com.wtiaw.looplog.designsystem.WaterWaveProgressBar
 import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
 import com.wtiaw.looplog.workoutcore.bridge.HabitTargetDirection
 import java.time.LocalDate
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 private val MATRIX_CELL_SIZE = 30.dp
 private val MATRIX_CELL_GAP = 6.dp
@@ -380,6 +392,34 @@ fun HabitsHomeScreen(
     }
 }
 
+private data class WaterBurstParticle(
+    val fromIcon: Boolean,
+    val barFractionX: Float,
+    val angleRad: Float,
+    val distanceDp: Float,
+    val radiusDp: Float,
+    val colorSlot: Int,
+    val isSparkle: Boolean,
+    val delayFraction: Float,
+)
+
+private val WATER_BURST_PARTICLES = listOf(
+    WaterBurstParticle(true, 0f, -2.55f, 24f, 3.0f, 0, false, 0.00f),
+    WaterBurstParticle(true, 0f, -1.95f, 30f, 2.6f, 1, true, 0.03f),
+    WaterBurstParticle(true, 0f, -1.20f, 26f, 3.2f, 2, false, 0.02f),
+    WaterBurstParticle(true, 0f, -0.45f, 32f, 2.8f, 3, true, 0.05f),
+    WaterBurstParticle(true, 0f, 0.35f, 28f, 2.5f, 0, false, 0.04f),
+    WaterBurstParticle(true, 0f, 1.15f, 25f, 3.0f, 1, true, 0.01f),
+    WaterBurstParticle(true, 0f, 2.05f, 27f, 2.4f, 2, false, 0.06f),
+    WaterBurstParticle(true, 0f, 2.85f, 23f, 2.6f, 3, true, 0.03f),
+    WaterBurstParticle(false, 0.25f, -2.10f, 26f, 2.8f, 0, true, 0.04f),
+    WaterBurstParticle(false, 0.42f, -1.55f, 30f, 3.2f, 2, false, 0.07f),
+    WaterBurstParticle(false, 0.58f, -1.15f, 28f, 2.7f, 1, true, 0.05f),
+    WaterBurstParticle(false, 0.72f, -0.75f, 31f, 3.0f, 3, false, 0.08f),
+    WaterBurstParticle(false, 0.85f, -0.45f, 25f, 2.6f, 0, true, 0.06f),
+    WaterBurstParticle(false, 0.94f, -1.35f, 24f, 2.9f, 2, false, 0.09f),
+)
+
 @Composable
 private fun WaterWidgetCard(
     water: WaterCardUi,
@@ -389,6 +429,63 @@ private fun WaterWidgetCard(
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
+    val haptic = LocalHapticFeedback.current
+    val isGoalReached = water.targetMl > 0 && water.todayMl >= water.targetMl
+
+    val celebrationProgress = remember(water.habitId) { Animatable(0f) }
+    val cardPulseScale = remember(water.habitId) { Animatable(1f) }
+    var previousGoalReached by remember(water.habitId) { mutableStateOf(isGoalReached) }
+
+    LaunchedEffect(isGoalReached) {
+        if (isGoalReached && !previousGoalReached) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            launch {
+                celebrationProgress.snapTo(0f)
+                celebrationProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 850, easing = LinearOutSlowInEasing),
+                )
+            }
+            launch {
+                cardPulseScale.snapTo(1f)
+                cardPulseScale.animateTo(1.028f, animationSpec = LoopLogMotion.jellyCheckSpring())
+                cardPulseScale.animateTo(1f, animationSpec = LoopLogMotion.jellyCheckSpring())
+            }
+        }
+        previousGoalReached = isGoalReached
+    }
+
+    val iconBoxBg by animateColorAsState(
+        targetValue = if (isGoalReached) colors.habitSoft else colors.waterSoft,
+        label = "WaterIconBg",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isGoalReached) colors.habit else colors.water,
+        label = "WaterIconTint",
+    )
+    val mlTextColor by animateColorAsState(
+        targetValue = if (isGoalReached) colors.habit else colors.water,
+        label = "WaterMlTextColor",
+    )
+    val barFillColor by animateColorAsState(
+        targetValue = if (isGoalReached) colors.habit else colors.water,
+        label = "WaterBarFillColor",
+    )
+    val barTrackColor by animateColorAsState(
+        targetValue = if (isGoalReached) colors.habitSoft else colors.waterSoft,
+        label = "WaterBarTrackColor",
+    )
+    val defaultBorderColor = if (colors.isDark) colors.borderSubtle else colors.habit.copy(alpha = 0f)
+    val cardBorderColor by animateColorAsState(
+        targetValue = if (isGoalReached) colors.habit.copy(alpha = 0.28f) else defaultBorderColor,
+        label = "WaterCardBorderColor",
+    )
+    val cardBorder = if (cardBorderColor.alpha > 0.005f) {
+        BorderStroke(if (isGoalReached) 1.25.dp else 1.dp, cardBorderColor)
+    } else {
+        null
+    }
+
     val animatedMl by animateIntAsState(
         targetValue = water.todayMl,
         animationSpec = LoopLogMotion.waterFillSpring(),
@@ -409,106 +506,250 @@ private fun WaterWidgetCard(
         }
     }
 
-    LoopLogCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = cardPulseScale.value
+                scaleY = cardPulseScale.value
+            },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Row 1: Clickable header opening WaterLogDrawerSheet
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Button, onClick = onOpenLogs)
-                    .padding(vertical = 1.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
+        LoopLogCard(
+            modifier = Modifier.fillMaxWidth(),
+            border = cardBorder,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Row 1: Clickable header opening WaterLogDrawerSheet
+                Row(
                     modifier = Modifier
-                        .size(32.dp)
+                        .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(colors.waterSoft),
-                    contentAlignment = Alignment.Center,
+                        .clickable(role = Role.Button, onClick = onOpenLogs)
+                        .padding(vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    WaterDropIcon(size = 17.dp, tint = colors.water)
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Box(
+                        modifier = Modifier.size(32.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = "每日喝水",
-                            style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary,
-                        )
-                        Text(
-                            text = "$animatedMl / ${water.targetMl} ml ›",
-                            style = typography.numericBody,
-                            color = colors.water,
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(iconBoxBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            WaterDropIcon(size = 17.dp, tint = iconTint)
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isGoalReached,
+                            enter = scaleIn(
+                                initialScale = 0.5f,
+                                animationSpec = LoopLogMotion.jellyCheckSpring(),
+                            ) + fadeIn(),
+                            exit = scaleOut(targetScale = 0.5f) + fadeOut(),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 3.dp, y = 3.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.habit)
+                                    .border(1.5.dp, colors.surface, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CheckmarkAnimatedIcon(
+                                    visible = true,
+                                    size = 8.dp,
+                                    tint = colors.onAccent,
+                                    strokeWidthFactor = 3.4f,
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "每日喝水",
+                                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                )
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = isGoalReached,
+                                    enter = scaleIn(
+                                        initialScale = 0.78f,
+                                        animationSpec = LoopLogMotion.jellyCheckSpring(),
+                                    ) + fadeIn(),
+                                    exit = scaleOut(targetScale = 0.82f) + fadeOut(),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(colors.habitSoft)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(
+                                            text = "✓ 已达标",
+                                            style = typography.caption.copy(
+                                                fontSize = 10.spCompat(),
+                                                fontWeight = FontWeight.ExtraBold,
+                                            ),
+                                            color = colors.habit,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "$animatedMl / ${water.targetMl} ml ›",
+                                style = typography.numericBody,
+                                color = mlTextColor,
+                                maxLines = 1,
+                            )
+                        }
+                        WaterWaveProgressBar(
+                            progress = progress,
+                            height = 9.dp,
+                            fillColor = barFillColor,
+                            trackColor = barTrackColor,
                         )
                     }
-                    WaterWaveProgressBar(
-                        progress = progress,
-                        height = 9.dp,
+                }
+
+                // Row 2: 3 customizable step pills + circular undo button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LoopLogPillButton(
+                        text = "+${steps[0]}",
+                        onClick = { onAddWater(steps[0]) },
+                        modifier = Modifier.weight(1f),
+                        style = LoopLogButtonStyle.SOFT,
+                        accentColor = colors.water,
+                        softAccentColor = colors.waterSoft,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     )
+                    LoopLogPillButton(
+                        text = "+${steps[1]} ml",
+                        onClick = { onAddWater(steps[1]) },
+                        modifier = Modifier.weight(1f),
+                        style = LoopLogButtonStyle.PRIMARY,
+                        accentColor = colors.water,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    )
+                    LoopLogPillButton(
+                        text = "+${steps[2]}",
+                        onClick = { onAddWater(steps[2]) },
+                        modifier = Modifier.weight(1f),
+                        style = LoopLogButtonStyle.MUTED,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .alpha(if (water.logs.isNotEmpty()) 1f else 0.45f)
+                            .clip(CircleShape)
+                            .background(colors.surfaceMuted)
+                            .clickable(
+                                enabled = water.logs.isNotEmpty(),
+                                role = Role.Button,
+                                onClick = onUndoWater,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "↺",
+                            style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                            color = colors.textPrimary,
+                        )
+                    }
                 }
             }
+        }
 
-            // Row 2: 3 customizable step pills + circular undo button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LoopLogPillButton(
-                    text = "+${steps[0]}",
-                    onClick = { onAddWater(steps[0]) },
-                    modifier = Modifier.weight(1f),
-                    style = LoopLogButtonStyle.SOFT,
-                    accentColor = colors.water,
-                    softAccentColor = colors.waterSoft,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                )
-                LoopLogPillButton(
-                    text = "+${steps[1]} ml",
-                    onClick = { onAddWater(steps[1]) },
-                    modifier = Modifier.weight(1f),
-                    style = LoopLogButtonStyle.PRIMARY,
-                    accentColor = colors.water,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                )
-                LoopLogPillButton(
-                    text = "+${steps[2]}",
-                    onClick = { onAddWater(steps[2]) },
-                    modifier = Modifier.weight(1f),
-                    style = LoopLogButtonStyle.MUTED,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .alpha(if (water.logs.isNotEmpty()) 1f else 0.45f)
-                        .clip(CircleShape)
-                        .background(colors.surfaceMuted)
-                        .clickable(
-                            enabled = water.logs.isNotEmpty(),
-                            role = Role.Button,
-                            onClick = onUndoWater,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "↺",
-                        style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.textPrimary,
-                    )
+        val burst = celebrationProgress.value
+        if (burst > 0f && burst < 1f) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val iconCenter = Offset(30.dp.toPx(), 29.dp.toPx())
+                val barStartX = 56.dp.toPx()
+                val barEndX = (size.width - 14.dp.toPx()).coerceAtLeast(barStartX + 1f)
+                val barY = 39.dp.toPx()
+                val gravityPx = 6.dp.toPx()
+                val sparkleStroke = 1.6.dp.toPx()
+
+                WATER_BURST_PARTICLES.forEach { p ->
+                    val span = 1f - p.delayFraction
+                    if (span <= 0f) return@forEach
+                    val localT = ((burst - p.delayFraction) / span).coerceIn(0f, 1f)
+                    if (localT <= 0f || localT >= 1f) return@forEach
+
+                    val inv = 1f - localT
+                    val easeOut = 1f - inv * inv * inv
+                    val fadeIn = (localT / 0.12f).coerceIn(0f, 1f)
+                    val alpha = (fadeIn * inv * 1.15f).coerceIn(0f, 0.95f)
+                    if (alpha <= 0.01f) return@forEach
+
+                    val origin = if (p.fromIcon) {
+                        iconCenter
+                    } else {
+                        Offset(barStartX + (barEndX - barStartX) * p.barFractionX, barY)
+                    }
+                    val dist = p.distanceDp.dp.toPx() * easeOut
+                    val cx = origin.x + cos(p.angleRad) * dist
+                    val cy = origin.y + sin(p.angleRad) * dist + gravityPx * localT * localT
+
+                    val baseColor = when (p.colorSlot) {
+                        0 -> colors.habit
+                        1 -> colors.water
+                        2 -> colors.med
+                        else -> colors.workout
+                    }.copy(alpha = alpha)
+
+                    val radiusPx = p.radiusDp.dp.toPx() * (0.65f + 0.35f * inv)
+                    if (p.isSparkle) {
+                        val arm = radiusPx * 1.45f
+                        drawLine(
+                            color = baseColor,
+                            start = Offset(cx - arm, cy),
+                            end = Offset(cx + arm, cy),
+                            strokeWidth = sparkleStroke,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = baseColor,
+                            start = Offset(cx, cy - arm),
+                            end = Offset(cx, cy + arm),
+                            strokeWidth = sparkleStroke,
+                            cap = StrokeCap.Round,
+                        )
+                    } else {
+                        drawCircle(
+                            color = baseColor,
+                            radius = radiusPx,
+                            center = Offset(cx, cy),
+                        )
+                    }
                 }
             }
         }

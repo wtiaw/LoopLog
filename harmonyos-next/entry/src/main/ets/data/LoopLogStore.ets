@@ -719,7 +719,15 @@ export class LoopLogStore {
         isDue: active && log === undefined && currentMinute >= slot.hour * 60 + slot.minute,
       };
     });
-    slots.sort((a: MedSlotModel, b: MedSlotModel): number => a.hour * 60 + a.minute - b.hour * 60 - b.minute);
+    slots.sort((a: MedSlotModel, b: MedSlotModel): number => {
+      if (a.hour !== b.hour) {
+        return a.hour - b.hour;
+      }
+      if (a.minute !== b.minute) {
+        return a.minute - b.minute;
+      }
+      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+    });
     return { habitId: medication.habitId, slots: slots, courseEndDateIso: medication.courseEndDateIso };
   }
 }

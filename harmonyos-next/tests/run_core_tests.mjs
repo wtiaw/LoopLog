@@ -310,3 +310,62 @@ test('store persists daily logs, rolls back a failed workout check-in, and reloa
   assert.equal(reloaded.getSnapshot().medCard, undefined);
   assert.equal(reloaded.getSnapshot().bodyMetrics.length, 1);
 });
+
+test('saveMedSlot keeps separate medication slots at the same hour:minute independent and sorted by time then id', async () => {
+  const storeUrl = '../entry/src/main/ets/data/LoopLogStore.ets';
+  const { LoopLogStore } = await import(storeUrl + '?med_multi');
+  const store = LoopLogStore.getInstance();
+  await store.init({});
+
+  await store.saveMedSlot({
+    id: 'slot_b', hour: 8, minute: 30, sceneTag: 'AFTER_MEAL',
+    items: [{ name: '鱼油', amount: '2粒' }], done: false, isDue: false,
+  });
+  await store.saveMedSlot({
+    id: 'slot_a', hour: 8, minute: 30, sceneTag: 'AFTER_MEAL',
+    items: [{ name: '维生素D3', amount: '1粒' }], done: false, isDue: false,
+  });
+  await store.saveMedSlot({
+    id: '', hour: 8, minute: 30, sceneTag: 'BEFORE_MEAL',
+    items: [{ name: '钙片', amount: '1片' }], done: false, isDue: false,
+  });
+  await store.saveMedSlot({
+    id: 'slot_early', hour: 7, minute: 0, sceneTag: 'BEFORE_MEAL',
+    items: [{ name: '益生菌', amount: '1袋' }], done: false, isDue: false,
+  });
+
+  const med = store.getSnapshot().medCard;
+  assert.equal(med.slots.length, 4);
+  assert.equal(med.slots[0].id, 'slot_early');
+
+  const sameTimeSlots = med.slots.slice(1);
+  assert.ok(sameTimeSlots.every(slot => slot.hour === 8 && slot.minute === 30));
+  assert.deepEqual(
+    sameTimeSlots.map(slot => slot.id),
+    sameTimeSlots.map(slot => slot.id).slice().sort((a, b) => (a < b ? -1 : (a > b ? 1 : 0))),
+  );
+  const slotA = sameTimeSlots.find(slot => slot.id === 'slot_a');
+  const slotB = sameTimeSlots.find(slot => slot.id === 'slot_b');
+  assert.deepEqual(slotA.items, [{ name: '维生素D3', amount: '1粒' }]);
+  assert.deepEqual(slotB.items, [{ name: '鱼油', amount: '2粒' }]);
+
+  await store.toggleMedSlot('slot_a');
+  const afterToggle = store.getSnapshot().medCard;
+  assert.equal(afterToggle.slots.find(slot => slot.id === 'slot_a').done, true);
+  assert.equal(afterToggle.slots.find(slot => slot.id === 'slot_b').done, false);
+  assert.equal(afterToggle.slots.find(slot => slot.id === 'slot_early').done, false);
+  assert.deepEqual(store.getSnapshot().habits.find(h => h.id === afterToggle.habitId).completedDates, []);
+
+  // Editing an existing slot updates only that slot without affecting same-time siblings.
+  await store.saveMedSlot({
+    id: 'slot_a', hour: 8, minute: 30, sceneTag: 'WITH_MEAL',
+    items: [{ name: '维生素D3', amount: '2粒' }], done: true, isDue: false,
+  });
+  const afterEdit = store.getSnapshot().medCard;
+  assert.equal(afterEdit.slots.length, 4);
+  assert.deepEqual(afterEdit.slots.find(slot => slot.id === 'slot_a').items, [{ name: '维生素D3', amount: '2粒' }]);
+  assert.deepEqual(afterEdit.slots.find(slot => slot.id === 'slot_b').items, [{ name: '鱼油', amount: '2粒' }]);
+
+  await store.deleteMedWidget();
+  assert.equal(store.getSnapshot().medCard, undefined);
+});

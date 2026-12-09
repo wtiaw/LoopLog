@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -24,7 +26,7 @@ import androidx.room.RoomDatabase
         SessionExerciseEntity::class,
         WorkoutSetEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class LoopLogExtDatabase : RoomDatabase() {
@@ -40,12 +42,25 @@ abstract class LoopLogExtDatabase : RoomDatabase() {
         @Volatile
         private var instance: LoopLogExtDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS `index_MED_SCHEDULE_SLOT_habitId_hour_minute`")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_MED_SCHEDULE_SLOT_habitId_hour_minute` " +
+                        "ON `MED_SCHEDULE_SLOT` (`habitId`, `hour`, `minute`)",
+                )
+            }
+        }
+
         fun getInstance(context: Context): LoopLogExtDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 LoopLogExtDatabase::class.java,
                 "looplog_ext.db",
-            ).build().also { instance = it }
+            )
+                .addMigrations(MIGRATION_1_2)
+                .build()
+                .also { instance = it }
         }
     }
 }

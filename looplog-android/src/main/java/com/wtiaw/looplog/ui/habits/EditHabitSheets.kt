@@ -180,9 +180,8 @@ fun MedManageSheet(
 }
 
 /**
- * Structured two-field medication items editor shared by both create and edit flows:
- * each row captures separate "药物名" (name) and "数量" (amount/dose),
- * with "+ 再加一种药" for multi-med slots.
+ * Structured two-field single-medication editor shared by both create and edit flows:
+ * captures separate "药物名" (name) and "数量" (amount/dose) side-by-side.
  */
 @Composable
 internal fun MedItemsTwoFieldEditor(
@@ -203,73 +202,36 @@ internal fun MedItemsTwoFieldEditor(
         unfocusedLabelColor = colors.textSecondary,
         cursorColor = colors.med,
     )
+    val item = items.firstOrNull() ?: MedItemInput()
 
-    Column(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        items.forEachIndexed { index, item ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = item.name,
-                    onValueChange = { newName ->
-                        onItemsChange(
-                            items.mapIndexed { i, cur -> if (i == index) cur.copy(name = newName) else cur },
-                        )
-                    },
-                    label = { Text("药物名", style = typography.caption) },
-                    placeholder = { Text("如 维D3", style = typography.body, color = colors.textMuted) },
-                    singleLine = true,
-                    shape = LoopLogTheme.shapes.input,
-                    colors = fieldColors,
-                    modifier = Modifier.weight(1.35f),
-                )
-                OutlinedTextField(
-                    value = item.amount,
-                    onValueChange = { newAmt ->
-                        onItemsChange(
-                            items.mapIndexed { i, cur -> if (i == index) cur.copy(amount = newAmt) else cur },
-                        )
-                    },
-                    label = { Text("数量", style = typography.caption) },
-                    placeholder = { Text("如 2粒", style = typography.body, color = colors.textMuted) },
-                    singleLine = true,
-                    shape = LoopLogTheme.shapes.input,
-                    colors = fieldColors,
-                    modifier = Modifier.weight(1f),
-                )
-                if (items.size > 1) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colors.surfaceMuted)
-                            .clickable(role = Role.Button) {
-                                onItemsChange(items.filterIndexed { i, _ -> i != index })
-                            }
-                            .padding(horizontal = 9.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "×",
-                            style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.textSecondary,
-                        )
-                    }
-                }
-            }
-        }
-
-        LoopLogPillButton(
-            text = "+ 再加一种药",
-            onClick = { onItemsChange(items + MedItemInput()) },
-            style = LoopLogButtonStyle.SOFT,
-            accentColor = colors.med,
-            softAccentColor = colors.medSoft,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        OutlinedTextField(
+            value = item.name,
+            onValueChange = { newName ->
+                onItemsChange(listOf(item.copy(name = newName)))
+            },
+            label = { Text("药物名", style = typography.caption) },
+            placeholder = { Text("如 维D3", style = typography.body, color = colors.textMuted) },
+            singleLine = true,
+            shape = LoopLogTheme.shapes.input,
+            colors = fieldColors,
+            modifier = Modifier.weight(1.35f),
+        )
+        OutlinedTextField(
+            value = item.amount,
+            onValueChange = { newAmt ->
+                onItemsChange(listOf(item.copy(amount = newAmt)))
+            },
+            label = { Text("数量", style = typography.caption) },
+            placeholder = { Text("如 2粒", style = typography.body, color = colors.textMuted) },
+            singleLine = true,
+            shape = LoopLogTheme.shapes.input,
+            colors = fieldColors,
+            modifier = Modifier.weight(1f),
         )
     }
 }

@@ -62,8 +62,8 @@ const WORKOUT_WEEKLY_TARGETS: number[] = [2, 3, 4, 5];
 @Component
 struct WaterWaveBar {
   @Prop @Watch('onProgressChange') progress: number = 0;
-  @Prop fillColor: string = '#5B9BD5';
-  @Prop trackColor: string = '#E6F1FA';
+  @Prop @Watch('onProgressChange') fillColor: string = '#5B9BD5';
+  @Prop @Watch('onProgressChange') trackColor: string = '#E6F1FA';
   @Prop barHeight: number = 9;
   @Prop animateWave: boolean = true;
 
@@ -262,11 +262,15 @@ struct LoopCheckCellView {
 @Component
 struct HabitBadgeIcon {
   @Prop presetType: HabitPresetType = 'STANDARD_BOOL';
-  @Prop tint: string = '#5B9A8B';
+  @Prop @Watch('onTintChange') tint: string = '#5B9A8B';
   @Prop bgColor: string = '#E5F2EE';
 
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+
+  onTintChange(): void {
+    this.drawGlyph();
+  }
 
   private drawGlyph(): void {
     const c: CanvasRenderingContext2D = this.ctx;
@@ -337,6 +341,353 @@ struct HabitBadgeIcon {
   }
 }
 
+interface WaterBurstParticle {
+  angle: number;
+  distance: number;
+  radius: number;
+  color: string;
+  isDroplet: boolean;
+}
+
+@Component
+struct WaterCardView {
+  @Prop @Watch('onWaterChange') todayMl: number = 0;
+  @Prop @Watch('onWaterChange') targetMl: number = 2000;
+  @Prop step0: number = 200;
+  @Prop step1: number = 300;
+  @Prop step2: number = 500;
+  @Prop hasLogs: boolean = false;
+  @Prop isDark: boolean = false;
+  onOpenLogs: () => void = (): void => {};
+  onAddWater: (ml: number) => void = (): void => {};
+  onUndoWater: () => void = (): void => {};
+
+  @State cardScale: number = 1.0;
+  @State isCelebrating: boolean = false;
+
+  private prevGoalReached: boolean = false;
+  private cardW: number = 320;
+  private cardH: number = 112;
+  private burstTimerId: number = -1;
+  private burstStartMs: number = 0;
+  private particles: WaterBurstParticle[] = [];
+  private burstSettings: RenderingContextSettings = new RenderingContextSettings(true);
+  private burstCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.burstSettings);
+
+  aboutToAppear(): void {
+    this.prevGoalReached = this.isGoalReached();
+  }
+
+  aboutToDisappear(): void {
+    this.stopBurst();
+  }
+
+  private getPalette(): WarmPalette {
+    return getPalette(this.isDark);
+  }
+
+  private isGoalReached(): boolean {
+    return this.targetMl > 0 && this.todayMl >= this.targetMl;
+  }
+
+  private getProgress(): number {
+    if (this.targetMl <= 0) {
+      return 0;
+    }
+    return Math.max(0, Math.min(1, this.todayMl / this.targetMl));
+  }
+
+  private getAccentColor(): string {
+    const p: WarmPalette = this.getPalette();
+    return this.isGoalReached() ? p.habit : p.water;
+  }
+
+  private getSoftBgColor(): string {
+    const p: WarmPalette = this.getPalette();
+    return this.isGoalReached() ? p.habitSoft : p.waterSoft;
+  }
+
+  private getSoftSageBorder(): string {
+    return this.isDark ? '#4D7AC4B2' : '#405B9A8B';
+  }
+
+  onWaterChange(): void {
+    const nowReached: boolean = this.isGoalReached();
+    if (!this.prevGoalReached && nowReached) {
+      this.triggerCelebration();
+    }
+    this.prevGoalReached = nowReached;
+  }
+
+  private triggerCelebration(): void {
+    // Jelly spring scale pulse (1.0 -> 1.03 -> 1.0)
+    this.cardScale = 1.0;
+    this.getUIContext().animateTo(
+      {
+        duration: 180,
+        curve: curves.springMotion(0.32, 0.56),
+        onFinish: (): void => {
+          this.getUIContext().animateTo(
+            { duration: 320, curve: curves.springMotion(0.38, 0.68) },
+            (): void => {
+              this.cardScale = 1.0;
+            },
+          );
+        },
+      },
+      (): void => {
+        this.cardScale = 1.03;
+      },
+    );
+
+    // Canvas radial sparkle/droplet burst (~800ms)
+    this.stopBurst();
+    const p: WarmPalette = this.getPalette();
+    const paletteColors: string[] = [p.habit, p.water, p.med, p.workout];
+    const count: number = 18;
+    const list: WaterBurstParticle[] = [];
+    for (let i: number = 0; i < count; i++) {
+      const baseAngle: number = (Math.PI * 2 * i) / count;
+      const jitter: number = ((i % 3) - 1) * 0.11;
+      const dist: number = 38 + (i % 4) * 14;
+      const radius: number = 2.6 + (i % 3) * 0.85;
+      list.push({
+        angle: baseAngle + jitter,
+        distance: dist,
+        radius: radius,
+        color: paletteColors[i % paletteColors.length],
+        isDroplet: i % 2 === 1,
+      });
+    }
+    this.particles = list;
+    this.burstStartMs = Date.now();
+    this.isCelebrating = true;
+    this.burstTimerId = setInterval((): void => {
+      this.stepBurst();
+    }, 16);
+  }
+
+  private stepBurst(): void {
+    const elapsed: number = Date.now() - this.burstStartMs;
+    const t: number = Math.min(1, elapsed / 800);
+    this.drawBurstFrame(t);
+    if (t >= 1) {
+      this.stopBurst();
+    }
+  }
+
+  private stopBurst(): void {
+    if (this.burstTimerId >= 0) {
+      clearInterval(this.burstTimerId);
+      this.burstTimerId = -1;
+    }
+    if (this.cardW > 0 && this.cardH > 0) {
+      this.burstCtx.clearRect(0, 0, this.cardW, this.cardH);
+    }
+    this.isCelebrating = false;
+  }
+
+  private drawBurstFrame(t: number): void {
+    const w: number = this.cardW;
+    const h: number = this.cardH;
+    if (w <= 0 || h <= 0) {
+      return;
+    }
+    const c: CanvasRenderingContext2D = this.burstCtx;
+    c.clearRect(0, 0, w, h);
+
+    const ease: number = 1 - Math.pow(1 - t, 3);
+    const alpha: number = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+    const originX: number = w * 0.5;
+    const originY: number = h * 0.42;
+    const p: WarmPalette = this.getPalette();
+
+    c.save();
+    c.globalAlpha = (1 - t) * 0.35;
+    c.strokeStyle = p.habit;
+    c.lineWidth = 2.0 * (1 - t * 0.5);
+    c.beginPath();
+    c.arc(originX, originY, 10 + 54 * ease, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+
+    for (let i: number = 0; i < this.particles.length; i++) {
+      const pt: WaterBurstParticle = this.particles[i];
+      const dist: number = pt.distance * ease;
+      const px: number = originX + Math.cos(pt.angle) * dist;
+      const py: number = originY + Math.sin(pt.angle) * dist + 10 * t * t;
+      const scale: number = 1 - t * 0.35;
+      const r: number = pt.radius * scale;
+
+      c.save();
+      c.globalAlpha = alpha;
+      c.fillStyle = pt.color;
+      c.translate(px, py);
+      if (pt.isDroplet) {
+        c.rotate(pt.angle + Math.PI / 2);
+        c.beginPath();
+        c.moveTo(0, -r * 1.45);
+        c.quadraticCurveTo(r * 1.1, 0, 0, r * 1.1);
+        c.quadraticCurveTo(-r * 1.1, 0, 0, -r * 1.45);
+        c.closePath();
+        c.fill();
+      } else {
+        const inner: number = r * 0.42;
+        const outer: number = r * 1.35;
+        c.beginPath();
+        c.moveTo(0, -outer);
+        c.lineTo(inner, -inner);
+        c.lineTo(outer, 0);
+        c.lineTo(inner, inner);
+        c.lineTo(0, outer);
+        c.lineTo(-inner, inner);
+        c.lineTo(-outer, 0);
+        c.lineTo(-inner, -inner);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  build() {
+    Stack() {
+      Column({ space: 9 }) {
+        Row({ space: 10 }) {
+          HabitBadgeIcon({
+            presetType: 'HYDRATION',
+            tint: this.getAccentColor(),
+            bgColor: this.getSoftBgColor(),
+          })
+          Column({ space: 5 }) {
+            Row({ space: 6 }) {
+              Text('每日喝水')
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.getPalette().textPrimary)
+              if (this.isGoalReached()) {
+                Text('✓ 已达标')
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.getPalette().habit)
+                  .padding({ left: 7, right: 7, top: 2, bottom: 2 })
+                  .borderRadius(999)
+                  .backgroundColor(this.getPalette().habitSoft)
+              }
+              Blank()
+              Text(`${this.todayMl} / ${this.targetMl} ml ›`)
+                .fontSize(13)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.getAccentColor())
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+
+            WaterWaveBar({
+              progress: this.getProgress(),
+              fillColor: this.getAccentColor(),
+              trackColor: this.getSoftBgColor(),
+              barHeight: 9,
+              animateWave: true,
+            })
+          }
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .onClick((): void => {
+          this.onOpenLogs();
+        })
+
+        Row({ space: 6 }) {
+          Text(`+${this.step0}`)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .fontSize(12)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.getPalette().water)
+            .padding({ top: 7, bottom: 7 })
+            .borderRadius(999)
+            .backgroundColor(this.getPalette().waterSoft)
+            .onClick((): void => {
+              this.onAddWater(this.step0);
+            })
+
+          Text(`+${this.step1} ml`)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .fontSize(12)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.getPalette().onAccent)
+            .padding({ top: 7, bottom: 7 })
+            .borderRadius(999)
+            .backgroundColor(this.getPalette().water)
+            .onClick((): void => {
+              this.onAddWater(this.step1);
+            })
+
+          Text(`+${this.step2}`)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .fontSize(12)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.getPalette().textPrimary)
+            .padding({ top: 7, bottom: 7 })
+            .borderRadius(999)
+            .backgroundColor(this.getPalette().surfaceMuted)
+            .onClick((): void => {
+              this.onAddWater(this.step2);
+            })
+
+          Stack({ alignContent: Alignment.Center }) {
+            Text('↺')
+              .fontSize(13)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.getPalette().textPrimary)
+          }
+          .width(32)
+          .height(32)
+          .borderRadius(999)
+          .backgroundColor(this.getPalette().surfaceMuted)
+          .opacity(this.hasLogs ? 1.0 : 0.42)
+          .onClick((): void => {
+            if (this.hasLogs) {
+              this.onUndoWater();
+            }
+          })
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+
+      if (this.isCelebrating) {
+        Canvas(this.burstCtx)
+          .width('100%')
+          .height('100%')
+          .hitTestBehavior(HitTestMode.None)
+          .onReady((): void => {
+            const elapsed: number = Date.now() - this.burstStartMs;
+            this.drawBurstFrame(Math.min(1, Math.max(0, elapsed / 800)));
+          })
+      }
+    }
+    .width('100%')
+    .borderRadius(WARM_CARD_RADIUS)
+    .backgroundColor(this.getPalette().surface)
+    .border({
+      width: this.isGoalReached() ? 1.5 : (this.isDark ? 1 : 0),
+      color: this.isGoalReached() ? this.getSoftSageBorder() : this.getPalette().borderSubtle,
+    })
+    .shadow({ radius: 16, color: this.getPalette().cardShadow, offsetX: 0, offsetY: 6 })
+    .scale({ x: this.cardScale, y: this.cardScale })
+    .clip(true)
+    .onAreaChange((_oldArea: Area, newArea: Area): void => {
+      this.cardW = Number(newArea.width);
+      this.cardH = Number(newArea.height);
+    })
+  }
+}
+
 @Component
 export struct HabitsTab {
   @Prop snapshot: LoopLogSnapshot;
@@ -379,7 +730,8 @@ export struct HabitsTab {
   @State formMedSceneTag: MedSceneTag = 'AFTER_MEAL';
   @State formMedHourText: string = '21';
   @State formMedMinuteText: string = '30';
-  @State formMedItems: MedItemInput[] = [{ name: '', amount: '' }];
+  @State formMedName: string = '';
+  @State formMedAmount: string = '';
   @State formMedCourseDays: number = 0; // -1 = preserve existing end date
   @State formMedExistingCourseEnd: string = '';
 
@@ -489,13 +841,6 @@ export struct HabitsTab {
       return [base[0], 300, 500];
     }
     return [200, 300, 500];
-  }
-
-  private getWaterProgress(water: WaterCardModel): number {
-    if (water.targetMl <= 0) {
-      return 0;
-    }
-    return Math.max(0, Math.min(1, water.todayMl / water.targetMl));
   }
 
   private getMedDoneCount(med: MedCardModel): number {
@@ -649,7 +994,8 @@ export struct HabitsTab {
       this.formMedSceneTag = 'AFTER_MEAL';
       this.formMedHourText = '21';
       this.formMedMinuteText = '30';
-      this.formMedItems = [{ name: '', amount: '' }];
+      this.formMedName = '';
+      this.formMedAmount = '';
       this.formMedExistingCourseEnd = med !== undefined && med.courseEndDateIso !== undefined ? med.courseEndDateIso : '';
       this.formMedCourseDays = this.formMedExistingCourseEnd.length > 0 ? -1 : 0;
     } else {
@@ -709,11 +1055,9 @@ export struct HabitsTab {
       this.formMedSceneTag = slot.sceneTag;
       this.formMedHourText = slot.hour.toString().padStart(2, '0');
       this.formMedMinuteText = slot.minute.toString().padStart(2, '0');
-      const copied: MedItemInput[] = [];
-      for (let i: number = 0; i < slot.items.length; i++) {
-        copied.push({ name: slot.items[i].name, amount: slot.items[i].amount });
-      }
-      this.formMedItems = copied.length > 0 ? copied : [{ name: '', amount: '' }];
+      const firstItem: MedItemInput | undefined = slot.items.length > 0 ? slot.items[0] : undefined;
+      this.formMedName = firstItem !== undefined ? firstItem.name : '';
+      this.formMedAmount = firstItem !== undefined ? firstItem.amount : '';
       this.formMedCourseDays = this.formMedExistingCourseEnd.length > 0 ? -1 : 0;
     } else {
       this.editorIsEdit = false;
@@ -721,7 +1065,8 @@ export struct HabitsTab {
       this.formMedSceneTag = 'AFTER_MEAL';
       this.formMedHourText = '21';
       this.formMedMinuteText = '30';
-      this.formMedItems = [{ name: '', amount: '' }];
+      this.formMedName = '';
+      this.formMedAmount = '';
       this.formMedCourseDays = this.formMedExistingCourseEnd.length > 0 ? -1 : 0;
     }
     this.showEditorSheet = true;
@@ -810,16 +1155,12 @@ export struct HabitsTab {
     return Math.max(0, Math.min(59, n));
   }
 
-  private getValidMedItems(): MedItemInput[] {
-    const result: MedItemInput[] = [];
-    for (let i: number = 0; i < this.formMedItems.length; i++) {
-      const name: string = this.formMedItems[i].name.trim();
-      const amount: string = this.formMedItems[i].amount.trim();
-      if (name.length > 0) {
-        result.push({ name: name, amount: amount });
-      }
+  private getSingleMedItem(): MedItemInput | undefined {
+    const name: string = this.formMedName.trim();
+    if (name.length === 0) {
+      return undefined;
     }
-    return result;
+    return { name: name, amount: this.formMedAmount.trim() };
   }
 
   private canSaveEditor(): boolean {
@@ -836,7 +1177,7 @@ export struct HabitsTab {
         return this.getParsedWaterTarget() > 0 && steps[0] > 0 && steps[1] > 0 && steps[2] > 0;
       }
       case 'MEDICATION':
-        return this.getValidMedItems().length > 0;
+        return this.getSingleMedItem() !== undefined;
       case 'WORKOUT_LINK':
         return true;
     }
@@ -850,10 +1191,12 @@ export struct HabitsTab {
       return;
     }
     if (this.editorType === 'MEDICATION') {
-      const validItems: MedItemInput[] = this.getValidMedItems();
-      const slotId: string = this.editingSlotId.length > 0
-        ? this.editingSlotId
-        : `med_slot_${Date.now()}`;
+      const singleItem: MedItemInput | undefined = this.getSingleMedItem();
+      if (singleItem === undefined) {
+        return;
+      }
+      const validItems: MedItemInput[] = [singleItem];
+      const slotId: string = this.editingSlotId;
       let existingDone: boolean = false;
       let existingActual: string | undefined = undefined;
       if (this.snapshot.medCard !== undefined && this.editingSlotId.length > 0) {
@@ -1005,46 +1348,6 @@ export struct HabitsTab {
     return out;
   }
 
-  private updateMedItemName(idx: number, val: string): void {
-    const next: MedItemInput[] = [];
-    for (let i: number = 0; i < this.formMedItems.length; i++) {
-      if (i === idx) {
-        next.push({ name: val, amount: this.formMedItems[i].amount });
-      } else {
-        next.push(this.formMedItems[i]);
-      }
-    }
-    this.formMedItems = next;
-  }
-
-  private updateMedItemAmount(idx: number, val: string): void {
-    const next: MedItemInput[] = [];
-    for (let i: number = 0; i < this.formMedItems.length; i++) {
-      if (i === idx) {
-        next.push({ name: this.formMedItems[i].name, amount: val });
-      } else {
-        next.push(this.formMedItems[i]);
-      }
-    }
-    this.formMedItems = next;
-  }
-
-  private removeMedItemAt(idx: number): void {
-    const next: MedItemInput[] = [];
-    for (let i: number = 0; i < this.formMedItems.length; i++) {
-      if (i !== idx) {
-        next.push(this.formMedItems[i]);
-      }
-    }
-    this.formMedItems = next;
-  }
-
-  private addMedItemRow(): void {
-    const next: MedItemInput[] = this.formMedItems.slice();
-    next.push({ name: '', amount: '' });
-    this.formMedItems = next;
-  }
-
   private showPastHintToast(): void {
     try {
       promptAction.showToast({ message: '长按过去日期可补卡或撤销', duration: 1500 });
@@ -1084,108 +1387,25 @@ export struct HabitsTab {
 
   @Builder
   private buildWaterCard(water: WaterCardModel, p: WarmPalette) {
-    Column({ space: 9 }) {
-      Row({ space: 10 }) {
-        HabitBadgeIcon({
-          presetType: 'HYDRATION',
-          tint: p.water,
-          bgColor: p.waterSoft,
-        })
-        Column({ space: 5 }) {
-          Row() {
-            Text('每日喝水')
-              .fontSize(14)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(p.textPrimary)
-            Blank()
-            Text(`${water.todayMl} / ${water.targetMl} ml ›`)
-              .fontSize(13)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(p.water)
-          }
-          .width('100%')
-
-          WaterWaveBar({
-            progress: this.getWaterProgress(water),
-            fillColor: p.water,
-            trackColor: p.waterSoft,
-            barHeight: 9,
-            animateWave: true,
-          })
-        }
-        .layoutWeight(1)
-      }
-      .width('100%')
-      .onClick((): void => {
+    WaterCardView({
+      todayMl: water.todayMl,
+      targetMl: water.targetMl,
+      step0: this.getWaterSteps(water)[0],
+      step1: this.getWaterSteps(water)[1],
+      step2: this.getWaterSteps(water)[2],
+      hasLogs: water.logs.length > 0,
+      isDark: p.isDark,
+      onOpenLogs: (): void => {
         this.confirmRemoveWaterDrawer = false;
         this.showWaterLogSheet = true;
-      })
-
-      Row({ space: 6 }) {
-        Text(`+${this.getWaterSteps(water)[0]}`)
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-          .fontSize(12)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(p.water)
-          .padding({ top: 7, bottom: 7 })
-          .borderRadius(999)
-          .backgroundColor(p.waterSoft)
-          .onClick((): void => {
-            LoopLogStore.getInstance().addWater(this.getWaterSteps(water)[0]);
-          })
-
-        Text(`+${this.getWaterSteps(water)[1]} ml`)
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-          .fontSize(12)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(p.onAccent)
-          .padding({ top: 7, bottom: 7 })
-          .borderRadius(999)
-          .backgroundColor(p.water)
-          .onClick((): void => {
-            LoopLogStore.getInstance().addWater(this.getWaterSteps(water)[1]);
-          })
-
-        Text(`+${this.getWaterSteps(water)[2]}`)
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-          .fontSize(12)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(p.textPrimary)
-          .padding({ top: 7, bottom: 7 })
-          .borderRadius(999)
-          .backgroundColor(p.surfaceMuted)
-          .onClick((): void => {
-            LoopLogStore.getInstance().addWater(this.getWaterSteps(water)[2]);
-          })
-
-        Stack({ alignContent: Alignment.Center }) {
-          Text('↺')
-            .fontSize(13)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(p.textPrimary)
-        }
-        .width(32)
-        .height(32)
-        .borderRadius(999)
-        .backgroundColor(p.surfaceMuted)
-        .opacity(water.logs.length > 0 ? 1.0 : 0.42)
-        .onClick((): void => {
-          if (water.logs.length > 0) {
-            LoopLogStore.getInstance().undoLastWater();
-          }
-        })
-      }
-      .width('100%')
-    }
-    .width('100%')
-    .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-    .borderRadius(WARM_CARD_RADIUS)
-    .backgroundColor(p.surface)
-    .border({ width: p.isDark ? 1 : 0, color: p.borderSubtle })
-    .shadow({ radius: 16, color: p.cardShadow, offsetX: 0, offsetY: 6 })
+      },
+      onAddWater: (ml: number): void => {
+        LoopLogStore.getInstance().addWater(ml);
+      },
+      onUndoWater: (): void => {
+        LoopLogStore.getInstance().undoLastWater();
+      },
+    })
   }
 
   @Builder
@@ -2000,7 +2220,9 @@ export struct HabitsTab {
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
               .borderRadius(999)
               .backgroundColor(p.surface)
-            Text(this.formatMedItemsSummary(this.formMedItems).length > 0 ? this.formatMedItemsSummary(this.formMedItems) : '鱼油 2粒')
+            Text(this.formatMedItemsSummary([{ name: this.formMedName, amount: this.formMedAmount }]).length > 0
+              ? this.formatMedItemsSummary([{ name: this.formMedName, amount: this.formMedAmount }])
+              : '鱼油 2粒')
               .fontSize(12)
               .fontColor(p.textPrimary)
               .maxLines(1)
@@ -2368,62 +2590,33 @@ export struct HabitsTab {
           .width('100%')
           .alignItems(HorizontalAlign.Start)
 
-          // Two-Field Medication Editor: 药物名 + 数量 + "+ 再加一种药"
+          // Single-Medication Editor: 药物名 + 数量
           Column({ space: 8 }) {
             Text('药物与数量').fontSize(12).fontColor(p.textSecondary)
-            ForEach(this.formMedItems, (item: MedItemInput, idx: number): void => {
-              Row({ space: 8 }) {
-                TextInput({ text: item.name, placeholder: '药物名（如 维D3）' })
-                  .layoutWeight(1.35)
-                  .height(42)
-                  .borderRadius(WARM_INPUT_RADIUS)
-                  .backgroundColor(p.canvas)
-                  .fontColor(p.textPrimary)
-                  .placeholderColor(p.textMuted)
-                  .onChange((val: string): void => {
-                    this.updateMedItemName(idx, val);
-                  })
+            Row({ space: 8 }) {
+              TextInput({ text: this.formMedName, placeholder: '药物名（如 维D3）' })
+                .layoutWeight(1.35)
+                .height(42)
+                .borderRadius(WARM_INPUT_RADIUS)
+                .backgroundColor(p.canvas)
+                .fontColor(p.textPrimary)
+                .placeholderColor(p.textMuted)
+                .onChange((val: string): void => {
+                  this.formMedName = val;
+                })
 
-                TextInput({ text: item.amount, placeholder: '数量（如 2粒）' })
-                  .layoutWeight(1.0)
-                  .height(42)
-                  .borderRadius(WARM_INPUT_RADIUS)
-                  .backgroundColor(p.canvas)
-                  .fontColor(p.textPrimary)
-                  .placeholderColor(p.textMuted)
-                  .onChange((val: string): void => {
-                    this.updateMedItemAmount(idx, val);
-                  })
-
-                if (this.formMedItems.length > 1) {
-                  Stack({ alignContent: Alignment.Center }) {
-                    Text('×')
-                      .fontSize(14)
-                      .fontWeight(FontWeight.Bold)
-                      .fontColor(p.textSecondary)
-                  }
-                  .width(30)
-                  .height(30)
-                  .borderRadius(999)
-                  .backgroundColor(p.surfaceMuted)
-                  .onClick((): void => {
-                    this.removeMedItemAt(idx);
-                  })
-                }
-              }
-              .width('100%')
-            })
-
-            Text('+ 再加一种药')
-              .fontSize(12)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(p.med)
-              .padding({ left: 12, right: 12, top: 7, bottom: 7 })
-              .borderRadius(999)
-              .backgroundColor(p.medSoft)
-              .onClick((): void => {
-                this.addMedItemRow();
-              })
+              TextInput({ text: this.formMedAmount, placeholder: '数量（如 2粒）' })
+                .layoutWeight(1.0)
+                .height(42)
+                .borderRadius(WARM_INPUT_RADIUS)
+                .backgroundColor(p.canvas)
+                .fontColor(p.textPrimary)
+                .placeholderColor(p.textMuted)
+                .onChange((val: string): void => {
+                  this.formMedAmount = val;
+                })
+            }
+            .width('100%')
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)

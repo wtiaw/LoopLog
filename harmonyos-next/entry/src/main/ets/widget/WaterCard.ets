@@ -17,6 +17,10 @@ struct WaterCard {
   @LocalStorageProp('waterStep2') waterStep2: number = 300;
   @LocalStorageProp('waterGoalReached') waterGoalReached: boolean = false;
 
+  private isGoalReached(): boolean {
+    return this.waterGoalReached || (this.waterTarget > 0 && this.waterCurrent >= this.waterTarget);
+  }
+
   private openApp(): void {
     postCardAction(this, {
       action: 'router',
@@ -45,15 +49,15 @@ struct WaterCard {
           Row()
             .width(26)
             .height(26)
-            .backgroundColor('#E6F2FC')
+            .backgroundColor(this.isGoalReached() ? '#E5F2EE' : '#E6F2FC')
             .borderRadius(8)
-            .border({ width: 1, color: '#C6E0F5' })
+            .border({ width: 1, color: this.isGoalReached() ? '#C4E0D8' : '#C6E0F5' })
 
           // Minimal geometric water drop
           Column()
             .width(10)
             .height(12)
-            .backgroundColor('#5B9BD5')
+            .backgroundColor(this.isGoalReached() ? '#5B9A8B' : '#5B9BD5')
             .borderRadius({ topLeft: 2, topRight: 8, bottomLeft: 6, bottomRight: 6 })
             .rotate({ angle: -45 })
         }
@@ -69,12 +73,12 @@ struct WaterCard {
           .layoutWeight(1)
           .margin({ left: 8 })
 
-        Text(`${this.waterPercent}%`)
+        Text(this.isGoalReached() ? '✓ 已达标' : `${this.waterPercent}%`)
           .fontSize(11)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.waterGoalReached ? '#5B9A8B' : '#5B9BD5')
+          .fontColor(this.isGoalReached() ? '#5B9A8B' : '#5B9BD5')
           .padding({ left: 8, right: 8, top: 2, bottom: 2 })
-          .backgroundColor(this.waterGoalReached ? '#E5F2EE' : '#E6F2FC')
+          .backgroundColor(this.isGoalReached() ? '#E5F2EE' : '#E6F2FC')
           .borderRadius(999)
           .maxLines(1)
       }
@@ -90,7 +94,7 @@ struct WaterCard {
           Text(String(this.waterCurrent))
             .fontSize(28)
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5B9BD5')
+            .fontColor(this.isGoalReached() ? '#5B9A8B' : '#5B9BD5')
             .maxLines(1)
 
           Text(`/ ${this.waterTarget} ml`)
@@ -107,7 +111,7 @@ struct WaterCard {
           Row()
             .width('100%')
             .height(10)
-            .backgroundColor('#E1EFFB')
+            .backgroundColor(this.isGoalReached() ? '#E5F2EE' : '#E1EFFB')
             .borderRadius(5)
 
           Row()
@@ -116,7 +120,9 @@ struct WaterCard {
             .borderRadius(5)
             .linearGradient({
               direction: GradientDirection.Right,
-              colors: [['#74B3E8', 0.0], ['#5B9BD5', 1.0]]
+              colors: this.isGoalReached()
+                ? [['#74B2A3', 0.0], ['#5B9A8B', 1.0]]
+                : [['#74B3E8', 0.0], ['#5B9BD5', 1.0]]
             })
         }
         .width('100%')
@@ -164,10 +170,12 @@ struct WaterCard {
     .height('100%')
     .padding({ left: 13, right: 13, top: 12, bottom: 12 })
     .borderRadius(24)
-    .border({ width: 1, color: '#DCEBF8' })
+    .border({ width: 1, color: this.isGoalReached() ? '#C8E2DA' : '#DCEBF8' })
     .linearGradient({
       direction: GradientDirection.RightBottom,
-      colors: [['#F1F8FF', 0.0], ['#FFFFFF', 1.0]]
+      colors: this.isGoalReached()
+        ? [['#EEF7F4', 0.0], ['#FFFFFF', 1.0]]
+        : [['#F1F8FF', 0.0], ['#FFFFFF', 1.0]]
     })
   }
 }
