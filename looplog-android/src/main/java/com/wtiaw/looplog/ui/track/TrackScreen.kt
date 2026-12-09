@@ -90,13 +90,15 @@ fun TrackScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 132.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Header: "轨迹" + right circular SettingsGearIcon button
+        // Header: "轨迹" + right circular SettingsGearIcon button (unified 42dp height across all tabs)
         item(key = "track_header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

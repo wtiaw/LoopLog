@@ -36,12 +36,6 @@ class HabitsViewModel(
     private val todayDate: LocalDate get() = LocalDate.now(zoneId)
     private val windowEndDateFlow = MutableStateFlow(todayDate)
 
-    init {
-        viewModelScope.launch {
-            runCatching { repository.ensureSeedDataIfEmpty() }
-        }
-    }
-
     val uiState: StateFlow<HabitsScreenUiState> = combine(
         windowEndDateFlow,
         preferencesRepository.settingsFlow,
@@ -87,6 +81,53 @@ class HabitsViewModel(
         viewModelScope.launch {
             runCatching { repository.toggleMedSlot(slotId, todayDate) }
                 .onFailure { onResult(it.message ?: "更新用药状态失败") }
+        }
+    }
+
+    fun deleteMedSlot(slotId: String, onMessage: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.deleteMedSlot(slotId, todayDate) }
+                .onSuccess { onMessage("已删除该用药时段") }
+                .onFailure { onMessage("删除时段失败：${it.message}") }
+        }
+    }
+
+    fun updateBasicHabit(
+        habitId: Long,
+        name: String,
+        freqNum: Int?,
+        freqDen: Int?,
+        targetValue: Double?,
+        unit: String?,
+        pinHomeCard: Boolean?,
+        quickStep: Double?,
+        onMessage: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.updateBasicHabit(
+                    habitId = habitId,
+                    name = name,
+                    freqNum = freqNum,
+                    freqDen = freqDen,
+                    targetValue = targetValue,
+                    unit = unit,
+                    pinHomeCard = pinHomeCard,
+                    quickStep = quickStep,
+                )
+            }.onSuccess {
+                onMessage("已更新「$name」")
+            }.onFailure {
+                onMessage("更新习惯失败：${it.message}")
+            }
+        }
+    }
+
+    fun deleteHabit(habitId: Long, onMessage: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { repository.deleteHabit(habitId) }
+                .onSuccess { onMessage("已删除该项") }
+                .onFailure { onMessage("删除失败：${it.message}") }
         }
     }
 

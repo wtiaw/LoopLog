@@ -242,6 +242,25 @@ class TrainViewModel(
         }
     }
 
+    fun importStarterTemplates(onMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { workoutRepository.importBuiltInTemplates() }
+                .onSuccess { added ->
+                    if (added > 0) onMessage("已导入 $added 套推/拉/腿模板")
+                    else onMessage("推荐模板已存在")
+                }
+                .onFailure { onMessage("导入模板失败：${it.message}") }
+        }
+    }
+
+    fun deleteTemplate(templateId: String, onMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { workoutRepository.deleteTemplate(templateId) }
+                .onSuccess { onMessage("已删除该模板") }
+                .onFailure { onMessage("删除模板失败：${it.message}") }
+        }
+    }
+
     fun createCustomExercise(
         name: String,
         muscleGroup: MuscleGroup,

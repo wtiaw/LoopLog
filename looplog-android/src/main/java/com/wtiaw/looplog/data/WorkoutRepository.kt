@@ -62,12 +62,25 @@ class WorkoutRepository internal constructor(
 ) {
     private val dao = db.trainingAndBody()
 
+    /** Seed only the built-in reference exercise catalog; keep user templates and history empty on fresh install. */
     suspend fun ensureWorkoutSeedsIfEmpty() = db.withTransaction {
         if (dao.countExercises() != 0) return@withTransaction
         dao.upsertExercises(BuiltInExerciseSeeds.exercises.map(Exercise::toEntity))
-        for (template in BuiltInTemplateSeeds.templates) {
-            if (dao.findTemplate(template.id) == null) saveTemplate(template)
+    }
+
+    /** Optional one-tap helper to import the built-in PPL starter templates when the user asks for them. */
+    suspend fun importBuiltInTemplates(): Int = db.withTransaction {
+        if (dao.countExercises() == 0) {
+            dao.upsertExercises(BuiltInExerciseSeeds.exercises.map(Exercise::toEntity))
         }
+        var added = 0
+        for (template in BuiltInTemplateSeeds.templates) {
+            if (dao.findTemplate(template.id) == null) {
+                saveTemplate(template)
+                added++
+            }
+        }
+        added
     }
 
     fun observeWorkoutHubSnapshot(): Flow<WorkoutHubSnapshot> {
@@ -198,6 +211,11 @@ class WorkoutRepository internal constructor(
             saveTemplate(template)
             template.id
         }
+
+    suspend fun deleteTemplate(templateId: String) = db.withTransaction {
+        dao.deleteTemplateExercises(templateId)
+        dao.deleteTemplateRow(templateId)
+    }
 
     private suspend fun requireActiveSession(sessionId: String) {
         requireNotNull(dao.findSessionRow(sessionId)?.takeIf { it.finishedAtMs == null }) {

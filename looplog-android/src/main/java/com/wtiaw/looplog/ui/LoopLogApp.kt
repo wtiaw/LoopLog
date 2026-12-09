@@ -81,7 +81,10 @@ fun LoopLogApp(
 ) {
     val context = LocalContext.current
     val appContext = remember(context) { context.applicationContext }
-    val settings by preferencesRepository.settingsFlow.collectAsState(initial = AppUserSettings())
+    val loadedSettings by preferencesRepository.settingsFlow.collectAsState(initial = null)
+    val settings = loadedSettings ?: AppUserSettings()
+    var splashAnimFinished by rememberSaveable { mutableStateOf(false) }
+    val showSplash = !splashAnimFinished || loadedSettings == null
 
     val habitsViewModel: HabitsViewModel = viewModel(
         factory = remember(habitSystemRepository, preferencesRepository) {
@@ -283,6 +286,7 @@ fun LoopLogApp(
                 onUndoWater = { habitsViewModel.undoWater { err -> err?.let(showMsg) } },
                 onDeleteWaterLog = { id -> habitsViewModel.deleteWaterLog(id) { err -> err?.let(showMsg) } },
                 onToggleMedSlot = { slotId -> habitsViewModel.toggleMedSlot(slotId) { err -> err?.let(showMsg) } },
+                onDeleteMedSlot = { slotId -> habitsViewModel.deleteMedSlot(slotId, showMsg) },
                 onBumpNumerical = { id, delta -> habitsViewModel.bumpNumerical(id, delta) { err -> err?.let(showMsg) } },
                 onShiftWindow = { delta -> habitsViewModel.shiftWindow(delta) },
                 onResetWindowToToday = { habitsViewModel.resetWindowToToday() },
@@ -294,6 +298,10 @@ fun LoopLogApp(
                     }
                 },
                 onCreateOrUpdateHabit = { payload -> habitsViewModel.createOrUpdateHabit(payload, showMsg) },
+                onUpdateBasicHabit = { id, name, fNum, fDen, target, unit, pin, step ->
+                    habitsViewModel.updateBasicHabit(id, name, fNum, fDen, target, unit, pin, step, showMsg)
+                },
+                onDeleteHabit = { id -> habitsViewModel.deleteHabit(id, showMsg) },
                 onShowHint = showMsg,
             )
         }
@@ -304,6 +312,8 @@ fun LoopLogApp(
                 onResumeActiveWorkout = { trainViewModel.openActiveWorkout() },
                 onStartTemplate = { templateId -> trainViewModel.startTemplate(templateId, showMsg) },
                 onCreateTemplate = { name, split, ids -> trainViewModel.createTemplate(name, split, ids, showMsg) },
+                onDeleteTemplate = { templateId -> trainViewModel.deleteTemplate(templateId, showMsg) },
+                onImportStarterTemplates = { trainViewModel.importStarterTemplates(showMsg) },
                 onCreateCustomExercise = { name, group, rest ->
                     trainViewModel.createCustomExercise(name, group, rest, showMsg)
                 },
@@ -452,9 +462,21 @@ fun LoopLogApp(
                     .align(Alignment.TopCenter)
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp),
             )
+
+            // Warm Soft Launch Splash Overlay
+            AnimatedVisibility(
+                visible = showSplash,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                LoopLogSplashOverlay(
+                    onFinished = { splashAnimFinished = true },
+                )
+            }
         }
 
-        if (!settings.onboardingCompleted) {
+        if (!showSplash && !settings.onboardingCompleted) {
             OnboardingModuleSheet(
                 initialTrainEnabled = settings.modules.trainEnabled,
                 initialBodyEnabled = settings.modules.bodyEnabled,

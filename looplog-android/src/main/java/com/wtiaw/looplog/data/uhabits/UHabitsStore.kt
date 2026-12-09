@@ -186,6 +186,32 @@ class UHabitsStore(context: Context) {
         if (habit.frequency != updated) updateHabit(habitId) { frequency = updated }
     }
 
+    internal suspend fun updateBasicHabit(
+        habitId: Long,
+        name: String,
+        freqNum: Int? = null,
+        freqDen: Int? = null,
+        unit: String? = null,
+        targetValue: Double? = null,
+        targetType: NumericalHabitType? = null,
+    ) = access {
+        require(name.isNotBlank())
+        updateHabit(habitId) {
+            this.name = name.trim()
+            if (freqNum != null && freqDen != null && freqNum in 1..freqDen) {
+                this.frequency = Frequency(freqNum, freqDen)
+            }
+            if (this.isNumerical) {
+                if (unit != null && unit.isNotBlank()) this.unit = unit.trim()
+                if (targetValue != null && targetValue > 0.0) {
+                    toStoredValue(targetValue)
+                    this.targetValue = targetValue
+                }
+                if (targetType != null) this.targetType = targetType
+            }
+        }
+    }
+
     internal suspend fun setArchived(habitId: Long, archived: Boolean) = access {
         if (requireHabit(habitId).isArchived != archived) updateHabit(habitId) { isArchived = archived }
     }

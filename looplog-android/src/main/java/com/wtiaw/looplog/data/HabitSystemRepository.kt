@@ -314,6 +314,65 @@ class HabitSystemRepository internal constructor(
         loop.bumpNumericalValue(habitId, date, delta)
     }
 
+    suspend fun updateBasicHabit(
+        habitId: Long,
+        name: String,
+        freqNum: Int? = null,
+        freqDen: Int? = null,
+        targetValue: Double? = null,
+        unit: String? = null,
+        targetType: HabitTargetDirection? = null,
+        pinHomeCard: Boolean? = null,
+        quickStep: Double? = null,
+    ) = mutate {
+        require(name.isNotBlank())
+        loop.updateBasicHabit(
+            habitId = habitId,
+            name = name,
+            freqNum = freqNum,
+            freqDen = freqDen,
+            unit = unit,
+            targetValue = targetValue,
+            targetType = targetType?.toLoopTarget(),
+        )
+        val existing = meta.find(habitId)
+        if (existing != null && (targetType != null || pinHomeCard != null || quickStep != null)) {
+            meta.upsert(
+                existing.copy(
+                    targetDirection = targetType ?: existing.targetDirection,
+                    pinHomeCard = pinHomeCard ?: existing.pinHomeCard,
+                    quickStepsCsv = quickStep?.takeIf { it > 0.0 }?.let { formatQuickStepsCsv(listOf(it)) }
+                        ?: existing.quickStepsCsv,
+                ),
+            )
+        }
+    }
+
+    suspend fun deleteHabit(habitId: Long) = mutate {
+        db.withTransaction {
+            val slots = meds.slotsWithItems(habitId)
+            for (s in slots) meds.deleteItems(s.slot.id)
+            meds.deleteSlotsByHabit(habitId)
+            logs.deleteByHabit(habitId)
+            links.deleteByHabit(habitId)
+            meta.deleteByHabitId(habitId)
+            recovery.deleteConfig(habitId)
+        }
+        loop.deleteHabit(habitId)
+    }
+
+    suspend fun deleteMedSlot(slotId: String, date: LocalDate) = mutate {
+        val med = meta.findPreset(HabitPresetType.MEDICATION) ?: return@mutate
+        val id = med.habitId
+        val dateIso = date.toString()
+        db.withTransaction {
+            meds.deleteItems(slotId)
+            meds.deleteSlot(slotId)
+            logs.deleteBySlot(slotId)
+            markMedicationSync(id, dateIso, logs.byDateAndHabit(dateIso, id))
+        }
+    }
+
     suspend fun importLoopDatabase(sourceFile: File) = mutate {
         sync.markAllPending()
         loop.importLoopDb(sourceFile)

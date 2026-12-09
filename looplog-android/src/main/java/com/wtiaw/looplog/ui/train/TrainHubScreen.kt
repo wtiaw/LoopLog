@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,6 +59,7 @@ fun TrainHubScreen(
 
     var showLibrarySheet by remember { mutableStateOf(false) }
     var showCreateTemplateSheet by remember { mutableStateOf(false) }
+    var managingTemplate by remember { mutableStateOf<TrainTemplateUi?>(null) }
     var selectedHistoryWorkout by remember { mutableStateOf<RecentWorkoutUi?>(null) }
 
     val availableExercises = remember(state.exercises) {
@@ -66,13 +68,15 @@ fun TrainHubScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 132.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Header: "训记" + date + right "动作库" muted pill
+        // Header: "训记" + date + right "动作库" muted pill (unified 42dp height across all tabs)
         item(key = "train_header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -96,6 +100,7 @@ fun TrainHubScreen(
                     text = "动作库",
                     onClick = { showLibrarySheet = true },
                     style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                 )
             }
         }
@@ -159,13 +164,22 @@ fun TrainHubScreen(
                             style = typography.body,
                             color = colors.textSecondary,
                         )
-                        LoopLogPillButton(
-                            text = "+ 新建",
-                            onClick = { showCreateTemplateSheet = true },
-                            style = LoopLogButtonStyle.SOFT_OUTLINED,
-                            accentColor = colors.workout,
-                            softAccentColor = colors.workoutSoft,
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LoopLogPillButton(
+                                text = "导入推/拉/腿",
+                                onClick = callbacks.onImportStarterTemplates,
+                                style = LoopLogButtonStyle.MUTED,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                            LoopLogPillButton(
+                                text = "+ 新建模板",
+                                onClick = { showCreateTemplateSheet = true },
+                                style = LoopLogButtonStyle.SOFT_OUTLINED,
+                                accentColor = colors.workout,
+                                softAccentColor = colors.workoutSoft,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -177,6 +191,7 @@ fun TrainHubScreen(
                 TemplateCard(
                     template = template,
                     onStart = { callbacks.onStartTemplate(template.id) },
+                    onManage = { managingTemplate = template },
                 )
             }
         }
@@ -210,6 +225,49 @@ fun TrainHubScreen(
         WorkoutHistoryDetailSheet(
             workout = workout,
             onDismiss = { selectedHistoryWorkout = null },
+        )
+    }
+
+    managingTemplate?.let { tpl ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { managingTemplate = null },
+            containerColor = colors.surface,
+            title = {
+                Text(
+                    text = tpl.name,
+                    style = typography.titleSm,
+                    color = colors.textPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = "${tpl.exerciseSummary}\n${tpl.exerciseCount} 个动作 · ${tpl.restText}",
+                    style = typography.body,
+                    color = colors.textSecondary,
+                )
+            },
+            confirmButton = {
+                LoopLogPillButton(
+                    text = "开始训练",
+                    onClick = {
+                        managingTemplate = null
+                        callbacks.onStartTemplate(tpl.id)
+                    },
+                    accentColor = colors.workout,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                )
+            },
+            dismissButton = {
+                LoopLogPillButton(
+                    text = "删除模板",
+                    onClick = {
+                        managingTemplate = null
+                        callbacks.onDeleteTemplate(tpl.id)
+                    },
+                    style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                )
+            },
         )
     }
 }
@@ -373,12 +431,14 @@ private fun WeeklyRecoveryCard(
 private fun TemplateCard(
     template: TrainTemplateUi,
     onStart: () -> Unit,
+    onManage: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     LoopLogCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        onClick = onManage,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(

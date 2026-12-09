@@ -96,6 +96,8 @@ fun HabitsHomeScreen(
     val typography = LoopLogTheme.typography
 
     var showWaterLogDrawer by remember { mutableStateOf(false) }
+    var showMedManageSheet by remember { mutableStateOf(false) }
+    var editingMatrixHabit by remember { mutableStateOf<MatrixHabitUi?>(null) }
     var showCreateTypeSheet by remember { mutableStateOf(false) }
     var pendingCreateType by remember { mutableStateOf<CreateHabitType?>(null) }
 
@@ -107,13 +109,15 @@ fun HabitsHomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 122.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Header: Title + Today Date + "+ 新建"
+        // Header: Title + Today Date + "+ 新建" (unified 42dp height across all tabs)
         item(key = "habits_header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -137,6 +141,7 @@ fun HabitsHomeScreen(
                     text = "+ 新建",
                     onClick = { showCreateTypeSheet = true },
                     accentColor = colors.habit,
+                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                 )
             }
         }
@@ -159,6 +164,7 @@ fun HabitsHomeScreen(
                 MedWidgetCard(
                     med = med,
                     onToggleSlot = callbacks.onToggleMedSlot,
+                    onManageClick = { showMedManageSheet = true },
                 )
             }
         }
@@ -171,16 +177,63 @@ fun HabitsHomeScreen(
             PinnedNumericalCard(
                 item = item,
                 onBump = { callbacks.onBumpNumerical(item.habitId, item.step) },
+                onEditClick = {
+                    state.matrixHabits.firstOrNull { it.habitId == item.habitId }?.let {
+                        editingMatrixHabit = it
+                    }
+                },
             )
         }
 
-        // Lower Zone: Shared 5-Day Date Ruler + Loop Matrix
-        item(key = "habits_matrix_card") {
-            HabitMatrixCard(
-                state = state,
-                visibleHabits = visibleMatrixHabits,
-                callbacks = callbacks,
-            )
+        val isCompletelyEmpty = state.waterCard == null &&
+            state.medCard == null &&
+            state.pinnedNumericals.isEmpty() &&
+            visibleMatrixHabits.isEmpty()
+
+        if (isCompletelyEmpty) {
+            item(key = "habits_empty_state") {
+                LoopLogCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 30.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(colors.habitSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            HabitCheckIcon(size = 26.dp, tint = colors.habit)
+                        }
+                        Text(
+                            text = "还没有习惯",
+                            style = typography.titleSm,
+                            color = colors.textPrimary,
+                        )
+                        LoopLogPillButton(
+                            text = "+ 新建习惯",
+                            onClick = { showCreateTypeSheet = true },
+                            accentColor = colors.habit,
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
+                        )
+                    }
+                }
+            }
+        } else {
+            // Lower Zone: Shared 5-Day Date Ruler + Loop Matrix
+            item(key = "habits_matrix_card") {
+                HabitMatrixCard(
+                    state = state,
+                    visibleHabits = visibleMatrixHabits,
+                    callbacks = callbacks,
+                    onEditHabit = { editingMatrixHabit = it },
+                )
+            }
         }
     }
 
@@ -188,7 +241,51 @@ fun HabitsHomeScreen(
         WaterLogDrawerSheet(
             water = state.waterCard,
             onDeleteLog = callbacks.onDeleteWaterLog,
+            onEditWater = {
+                showWaterLogDrawer = false
+                pendingCreateType = CreateHabitType.WATER
+            },
+            onRemoveWater = {
+                showWaterLogDrawer = false
+                callbacks.onDeleteHabit(state.waterCard.habitId)
+            },
             onDismiss = { showWaterLogDrawer = false },
+        )
+    }
+
+    if (showMedManageSheet && state.medCard != null) {
+        MedManageSheet(
+            med = state.medCard,
+            onAddSlot = {
+                showMedManageSheet = false
+                pendingCreateType = CreateHabitType.MED
+            },
+            onDeleteSlot = callbacks.onDeleteMedSlot,
+            onRemoveWidget = {
+                showMedManageSheet = false
+                callbacks.onDeleteHabit(state.medCard.habitId)
+            },
+            onDismiss = { showMedManageSheet = false },
+        )
+    }
+
+    editingMatrixHabit?.let { habit ->
+        EditHabitSheet(
+            habit = habit,
+            pinnedNumerical = state.pinnedNumericals.firstOrNull { it.habitId == habit.habitId },
+            onSave = { id, name, freqNum, freqDen, target, unit, pinHome, step ->
+                callbacks.onUpdateBasicHabit(id, name, freqNum, freqDen, target, unit, pinHome, step)
+                editingMatrixHabit = null
+            },
+            onEditWorkoutLink = {
+                editingMatrixHabit = null
+                pendingCreateType = CreateHabitType.WORKOUT_LINK
+            },
+            onDelete = { id ->
+                editingMatrixHabit = null
+                callbacks.onDeleteHabit(id)
+            },
+            onDismiss = { editingMatrixHabit = null },
         )
     }
 
@@ -359,6 +456,7 @@ private fun WaterWidgetCard(
 private fun MedWidgetCard(
     med: MedCardUi,
     onToggleSlot: (String) -> Unit,
+    onManageClick: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -388,7 +486,11 @@ private fun MedWidgetCard(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onManageClick)
+                    .padding(vertical = 1.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -411,35 +513,45 @@ private fun MedWidgetCard(
                         color = colors.textPrimary,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .graphicsLayer {
-                            scaleX = badgeScale.value
-                            scaleY = badgeScale.value
-                        }
-                        .clip(CircleShape)
-                        .background(badgeBg)
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    AnimatedContent(
-                        targetState = doneCount,
-                        transitionSpec = {
-                            if (targetState > initialState) {
-                                (slideInVertically { it / 2 } + fadeIn()) togetherWith
-                                    (slideOutVertically { -it / 2 } + fadeOut())
-                            } else {
-                                (slideInVertically { -it / 2 } + fadeIn()) togetherWith
-                                    (slideOutVertically { it / 2 } + fadeOut())
+                    Box(
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = badgeScale.value
+                                scaleY = badgeScale.value
                             }
-                        },
-                        label = "MedDoneCounter",
-                    ) { count ->
-                        Text(
-                            text = "$count / ${med.slots.size}",
-                            style = typography.numericBody.copy(fontSize = 12.spCompat()),
-                            color = badgeText,
-                        )
+                            .clip(CircleShape)
+                            .background(badgeBg)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        AnimatedContent(
+                            targetState = doneCount,
+                            transitionSpec = {
+                                if (targetState > initialState) {
+                                    (slideInVertically { it / 2 } + fadeIn()) togetherWith
+                                        (slideOutVertically { -it / 2 } + fadeOut())
+                                } else {
+                                    (slideInVertically { -it / 2 } + fadeIn()) togetherWith
+                                        (slideOutVertically { it / 2 } + fadeOut())
+                                }
+                            },
+                            label = "MedDoneCounter",
+                        ) { count ->
+                            Text(
+                                text = "$count / ${med.slots.size}",
+                                style = typography.numericBody.copy(fontSize = 12.spCompat()),
+                                color = badgeText,
+                            )
+                        }
                     }
+                    Text(
+                        text = "›",
+                        style = typography.body,
+                        color = colors.textMuted,
+                    )
                 }
             }
 
@@ -584,6 +696,7 @@ internal fun MedSlotRow(
 private fun PinnedNumericalCard(
     item: PinnedNumericalUi,
     onBump: () -> Unit,
+    onEditClick: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -601,6 +714,7 @@ private fun PinnedNumericalCard(
     LoopLogCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+        onClick = onEditClick,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -653,6 +767,7 @@ private fun HabitMatrixCard(
     state: HabitsScreenUiState,
     visibleHabits: List<MatrixHabitUi>,
     callbacks: HabitsScreenCallbacks,
+    onEditHabit: (MatrixHabitUi) -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -779,6 +894,7 @@ private fun HabitMatrixCard(
                         onToggleDay = callbacks.onToggleHabitDay,
                         onShowHint = callbacks.onShowHint,
                         onQuickStartWorkout = callbacks.onQuickStartWorkout,
+                        onEditClick = { onEditHabit(habit) },
                     )
                     if (rowIndex < visibleHabits.lastIndex) {
                         HorizontalDivider(color = colors.borderSubtle)
@@ -822,6 +938,7 @@ private fun HabitMatrixRowItem(
     onToggleDay: (Long, LocalDate) -> Unit,
     onShowHint: (String) -> Unit,
     onQuickStartWorkout: (String?) -> Unit,
+    onEditClick: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -859,36 +976,46 @@ private fun HabitMatrixRowItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(32.dp)
+                    .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(badgeBg),
-                contentAlignment = Alignment.Center,
+                    .clickable(role = Role.Button, onClick = onEditClick)
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                when (habit.presetType) {
-                    HabitPresetType.WORKOUT_LINK -> DumbbellIcon(size = 16.dp, tint = accentColor)
-                    HabitPresetType.HYDRATION -> WaterDropIcon(size = 16.dp, tint = accentColor)
-                    HabitPresetType.MEDICATION -> PillCapsuleIcon(size = 16.dp, tint = accentColor)
-                    else -> HabitCheckIcon(size = 16.dp, tint = accentColor)
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(badgeBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when (habit.presetType) {
+                        HabitPresetType.WORKOUT_LINK -> DumbbellIcon(size = 16.dp, tint = accentColor)
+                        HabitPresetType.HYDRATION -> WaterDropIcon(size = 16.dp, tint = accentColor)
+                        HabitPresetType.MEDICATION -> PillCapsuleIcon(size = 16.dp, tint = accentColor)
+                        else -> HabitCheckIcon(size = 16.dp, tint = accentColor)
+                    }
                 }
-            }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = habit.name,
-                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = habit.meta,
-                    style = typography.caption,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = habit.name,
+                        style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = habit.meta,
+                        style = typography.caption,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(MATRIX_CELL_GAP)) {
@@ -963,6 +1090,8 @@ private fun HabitMatrixRowItem(
 fun WaterLogDrawerSheet(
     water: WaterCardUi,
     onDeleteLog: (logId: String) -> Unit,
+    onEditWater: () -> Unit = {},
+    onRemoveWater: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
@@ -993,12 +1122,22 @@ fun WaterLogDrawerSheet(
                     style = typography.titleSm,
                     color = colors.textPrimary,
                 )
-                LoopLogPillButton(
-                    text = "关闭",
-                    onClick = onDismiss,
-                    style = LoopLogButtonStyle.MUTED,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LoopLogPillButton(
+                        text = "编辑目标",
+                        onClick = onEditWater,
+                        style = LoopLogButtonStyle.SOFT,
+                        accentColor = colors.water,
+                        softAccentColor = colors.waterSoft,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                    LoopLogPillButton(
+                        text = "关闭",
+                        onClick = onDismiss,
+                        style = LoopLogButtonStyle.MUTED,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
             }
 
             Row(
@@ -1069,7 +1208,24 @@ fun WaterLogDrawerSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = colors.borderSubtle)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onRemoveWater)
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "移除每日喝水组件",
+                    style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.danger,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }

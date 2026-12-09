@@ -83,13 +83,15 @@ fun BodyScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 132.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Header: "身体" + "↻ 同步" & "+ 记录" (zero explanatory subtitles)
+        // Header: "身体" + "↻ 同步" & "+ 记录" (unified 42dp height across all tabs)
         item(key = "body_header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -103,11 +105,13 @@ fun BodyScreen(
                         text = "↻ 同步",
                         onClick = { showSyncSheet = true },
                         style = LoopLogButtonStyle.MUTED,
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                     )
                     LoopLogPillButton(
                         text = "+ 记录",
                         onClick = { showManualInputSheet = true },
                         accentColor = colors.habit,
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                     )
                 }
             }

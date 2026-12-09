@@ -109,6 +109,8 @@ data class TrainCallbacks(
     val onResumeActiveWorkout: () -> Unit = {},
     val onStartTemplate: (templateId: String) -> Unit = {},
     val onCreateTemplate: (name: String, splitShort: String, exerciseIds: List<String>) -> Unit = { _, _, _ -> },
+    val onDeleteTemplate: (templateId: String) -> Unit = {},
+    val onImportStarterTemplates: () -> Unit = {},
     val onCreateCustomExercise: (name: String, muscleGroup: MuscleGroup, restSec: Int) -> Unit = { _, _, _ -> },
 )
 

@@ -27,6 +27,9 @@ interface HabitMetaExtDao {
 
     @Upsert
     suspend fun upsert(meta: HabitMetaExtEntity)
+
+    @Query("DELETE FROM HABIT_META_EXT WHERE habitId = :habitId")
+    suspend fun deleteByHabitId(habitId: Long)
 }
 
 @Dao
@@ -51,6 +54,12 @@ interface MedicationDao {
 
     @Insert
     suspend fun insertItems(items: List<MedSlotItemEntity>)
+
+    @Query("DELETE FROM MED_SCHEDULE_SLOT WHERE id = :slotId")
+    suspend fun deleteSlot(slotId: String)
+
+    @Query("DELETE FROM MED_SCHEDULE_SLOT WHERE habitId = :habitId")
+    suspend fun deleteSlotsByHabit(habitId: Long)
 }
 
 @Dao
@@ -78,6 +87,12 @@ interface HabitEntryLogDao {
 
     @Query("DELETE FROM HABIT_ENTRY_LOG WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("DELETE FROM HABIT_ENTRY_LOG WHERE habitId = :habitId")
+    suspend fun deleteByHabit(habitId: Long)
+
+    @Query("DELETE FROM HABIT_ENTRY_LOG WHERE slotId = :slotId")
+    suspend fun deleteBySlot(slotId: String)
 }
 
 @Dao
@@ -90,6 +105,9 @@ interface HabitWorkoutLinkDao {
 
     @Upsert
     suspend fun upsert(link: HabitWorkoutLinkEntity)
+
+    @Query("DELETE FROM HABIT_WORKOUT_LINK WHERE habitId = :habitId")
+    suspend fun deleteByHabit(habitId: Long)
 }
 
 @Dao
@@ -158,6 +176,9 @@ interface TrainingAndBodyDao {
     @Transaction
     @Query("SELECT * FROM WORKOUT_TEMPLATE WHERE id = :id")
     suspend fun findTemplate(id: String): TemplateWithExercises?
+
+    @Query("DELETE FROM WORKOUT_TEMPLATE WHERE id = :templateId")
+    suspend fun deleteTemplateRow(templateId: String)
 
     @Upsert
     suspend fun upsertTemplate(template: WorkoutTemplateEntity)
