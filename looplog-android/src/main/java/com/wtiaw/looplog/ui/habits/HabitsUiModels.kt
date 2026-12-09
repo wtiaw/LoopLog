@@ -27,6 +27,12 @@ data class WaterCardUi(
 )
 
 @Immutable
+data class MedItemInput(
+    val name: String = "",
+    val amount: String = "",
+)
+
+@Immutable
 data class MedSlotUi(
     val id: String,
     val planTime: String,
@@ -38,6 +44,7 @@ data class MedSlotUi(
     val hour: Int = 8,
     val minute: Int = 0,
     val sceneTag: MedSceneTag = MedSceneTag.AFTER_MEAL,
+    val items: List<MedItemInput> = emptyList(),
 )
 
 @Immutable
@@ -124,7 +131,7 @@ sealed interface CreateHabitPayload {
         val hour: Int,
         val minute: Int,
         val sceneTag: MedSceneTag,
-        val itemsText: String,
+        val items: List<MedItemInput>,
         val courseDays: Int?,
     ) : CreateHabitPayload
 
@@ -155,7 +162,7 @@ data class HabitsScreenCallbacks(
         hour: Int,
         minute: Int,
         sceneTag: MedSceneTag,
-        itemsText: String,
+        items: List<MedItemInput>,
     ) -> Unit = { _, _, _, _, _ -> },
     val onDeleteMedSlot: (slotId: String) -> Unit = {},
     val onBumpNumerical: (habitId: Long, delta: Double) -> Unit = { _, _ -> },

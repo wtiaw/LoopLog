@@ -226,7 +226,7 @@ fun CreateHabitConfigSheet(
     var medSceneTag by remember(type) { mutableStateOf(MedSceneTag.AFTER_MEAL) }
     var medHourText by remember(type) { mutableStateOf("21") }
     var medMinuteText by remember(type) { mutableStateOf("30") }
-    var medItemsText by remember(type) { mutableStateOf("") }
+    var medDraftItems by remember(type) { mutableStateOf(listOf(MedItemInput())) }
     var medCourseDays by remember(type) { mutableStateOf<Int?>(null) }
 
     var workoutWeeklyTarget by remember(type) { mutableIntStateOf(3) }
@@ -244,11 +244,16 @@ fun CreateHabitConfigSheet(
     val parsedMedHour = (medHourText.toIntOrNull() ?: 21).coerceIn(0, 23)
     val parsedMedMinute = (medMinuteText.toIntOrNull() ?: 30).coerceIn(0, 59)
 
+    val validMedItems = medDraftItems.filter { it.name.isNotBlank() }
+    val medPreviewSummary = validMedItems.joinToString(" + ") { item ->
+        if (item.amount.isNotBlank()) "${item.name.trim()} ${item.amount.trim()}" else item.name.trim()
+    }
+
     val canSave = when (type) {
         CreateHabitType.BOOL -> boolName.isNotBlank()
         CreateHabitType.NUM -> numName.isNotBlank() && numUnit.isNotBlank() && parsedNumTarget > 0.0 && parsedNumStep > 0.0
         CreateHabitType.WATER -> parsedWaterTarget > 0 && parsedWaterSteps.all { it > 0 }
-        CreateHabitType.MED -> medItemsText.isNotBlank()
+        CreateHabitType.MED -> validMedItems.isNotEmpty()
         CreateHabitType.WORKOUT_LINK -> true
     }
 
@@ -330,7 +335,7 @@ fun CreateHabitConfigSheet(
                         hour = parsedMedHour,
                         minute = parsedMedMinute,
                         sceneTag = medSceneTag,
-                        itemsText = medItemsText.ifBlank { "鱼油 2粒 + 镁 1片" },
+                        itemsText = medPreviewSummary.ifBlank { "鱼油 2粒" },
                     )
                     CreateHabitType.WORKOUT_LINK -> WorkoutLinkPreviewCard(
                         weeklyTarget = workoutWeeklyTarget,
@@ -559,13 +564,13 @@ fun CreateHabitConfigSheet(
                         }
                     }
 
-                    WarmTextField(
-                        value = medItemsText,
-                        onValueChange = { medItemsText = it },
-                        label = "同时间点合并药物",
-                        placeholder = "例如：鱼油 2粒 + 镁 1片",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SheetFieldLabel("药物与数量")
+                        MedItemsTwoFieldEditor(
+                            items = medDraftItems,
+                            onItemsChange = { medDraftItems = it },
+                        )
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SheetFieldLabel("服药周期")
@@ -656,7 +661,7 @@ fun CreateHabitConfigSheet(
                             hour = parsedMedHour,
                             minute = parsedMedMinute,
                             sceneTag = medSceneTag,
-                            itemsText = medItemsText.trim(),
+                            items = validMedItems,
                             courseDays = medCourseDays,
                         )
                         CreateHabitType.WORKOUT_LINK -> CreateHabitPayload.SaveWorkoutLink(

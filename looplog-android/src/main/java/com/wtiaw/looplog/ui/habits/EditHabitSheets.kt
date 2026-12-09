@@ -53,7 +53,7 @@ import com.wtiaw.looplog.workoutcore.bridge.MedSceneTag
 fun MedManageSheet(
     med: MedCardUi,
     onAddSlot: () -> Unit,
-    onUpdateSlot: (slotId: String, hour: Int, minute: Int, sceneTag: MedSceneTag, itemsText: String) -> Unit,
+    onUpdateSlot: (slotId: String, hour: Int, minute: Int, sceneTag: MedSceneTag, items: List<MedItemInput>) -> Unit,
     onDeleteSlot: (slotId: String) -> Unit,
     onRemoveWidget: () -> Unit,
     onDismiss: () -> Unit,
@@ -130,7 +130,11 @@ fun MedManageSheet(
                             mutableStateOf(slot.minute.toString().padStart(2, '0'))
                         }
                         var scene by remember(slot.id, isEditing) { mutableStateOf(slot.sceneTag) }
-                        var itemsText by remember(slot.id, isEditing) { mutableStateOf(slot.itemsSummary) }
+                        var draftItems by remember(slot.id, isEditing) {
+                            mutableStateOf(
+                                slot.items.ifEmpty { listOf(MedItemInput(slot.itemsSummary, "")) },
+                            )
+                        }
 
                         Column(
                             modifier = Modifier
@@ -224,24 +228,20 @@ fun MedManageSheet(
                                             }
                                         }
                                     }
-                                    OutlinedTextField(
-                                        value = itemsText,
-                                        onValueChange = { itemsText = it },
-                                        label = { Text("药品与剂量（多药用 + 分隔）") },
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = fieldColors,
-                                        modifier = Modifier.fillMaxWidth(),
+                                    MedItemsTwoFieldEditor(
+                                        items = draftItems,
+                                        onItemsChange = { draftItems = it },
                                     )
+                                    val validDrafts = draftItems.filter { it.name.isNotBlank() }
                                     LoopLogPillButton(
                                         text = "保存此时段",
                                         onClick = {
                                             val h = (hourText.toIntOrNull() ?: slot.hour).coerceIn(0, 23)
                                             val m = (minText.toIntOrNull() ?: slot.minute).coerceIn(0, 59)
-                                            onUpdateSlot(slot.id, h, m, scene, itemsText.trim())
+                                            onUpdateSlot(slot.id, h, m, scene, validDrafts)
                                             editingSlotId = null
                                         },
-                                        enabled = itemsText.isNotBlank(),
+                                        enabled = validDrafts.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth(),
                                         accentColor = colors.med,
                                         contentPadding = PaddingValues(vertical = 9.dp),
@@ -275,6 +275,96 @@ fun MedManageSheet(
 
             Spacer(modifier = Modifier.height(6.dp))
         }
+    }
+}
+
+/**
+ * Structured two-field medication items editor: each row captures separate
+ * "药物名" (name) and "数量" (amount/dose), with "+ 再加一种药" for multi-med slots.
+ */
+@Composable
+internal fun MedItemsTwoFieldEditor(
+    items: List<MedItemInput>,
+    onItemsChange: (List<MedItemInput>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colors.med,
+        unfocusedBorderColor = colors.borderStrong,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        cursorColor = colors.med,
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items.forEachIndexed { index, item ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = item.name,
+                    onValueChange = { newName ->
+                        onItemsChange(
+                            items.mapIndexed { i, cur -> if (i == index) cur.copy(name = newName) else cur },
+                        )
+                    },
+                    label = { Text("药物名") },
+                    placeholder = { Text("如 维D3", color = colors.textMuted) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.weight(1.35f),
+                )
+                OutlinedTextField(
+                    value = item.amount,
+                    onValueChange = { newAmt ->
+                        onItemsChange(
+                            items.mapIndexed { i, cur -> if (i == index) cur.copy(amount = newAmt) else cur },
+                        )
+                    },
+                    label = { Text("数量") },
+                    placeholder = { Text("如 2粒", color = colors.textMuted) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.weight(1f),
+                )
+                if (items.size > 1) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.surfaceMuted)
+                            .clickable(role = Role.Button) {
+                                onItemsChange(items.filterIndexed { i, _ -> i != index })
+                            }
+                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "×",
+                            style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+            }
+        }
+
+        LoopLogPillButton(
+            text = "+ 再加一种药",
+            onClick = { onItemsChange(items + MedItemInput()) },
+            style = LoopLogButtonStyle.SOFT,
+            accentColor = colors.med,
+            softAccentColor = colors.medSoft,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
 }
 

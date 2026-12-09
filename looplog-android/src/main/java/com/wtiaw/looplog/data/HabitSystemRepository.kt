@@ -192,12 +192,15 @@ class HabitSystemRepository internal constructor(
         hour: Int,
         minute: Int,
         sceneTag: MedSceneTag,
-        itemsText: String,
+        items: List<Pair<String, String>>,
         courseEndDateIso: String? = null,
         slotId: String? = null,
     ): String = mutate {
-        val items = parseMedItemsText(itemsText)
-        require(items.isNotEmpty()) { "Enter at least one medication" }
+        val cleaned = items.mapNotNull { (n, d) ->
+            val name = n.trim()
+            if (name.isEmpty()) null else MedItemInput(name, d.trim())
+        }
+        require(cleaned.isNotEmpty()) { "Enter at least one medication" }
         LocalTime.of(hour, minute)
         val end = courseEndDateIso?.trim()?.takeIf(String::isNotEmpty)?.let(LocalDate::parse)
         val today = LocalDate.now(clock)
@@ -207,7 +210,7 @@ class HabitSystemRepository internal constructor(
             meta.upsert(
                 (previous ?: HabitMetaExtEntity(id, HabitPresetType.MEDICATION)).copy(courseEndDateIso = end?.toString()),
             )
-            val savedSlot = writeMedicationSlot(id, hour, minute, sceneTag, items, slotId)
+            val savedSlot = writeMedicationSlot(id, hour, minute, sceneTag, cleaned, slotId)
             val todayLogs = logs.byDateAndHabit(today.toString(), id)
             if (todayLogs.isNotEmpty()) markMedicationSync(id, today.toString(), todayLogs)
             val expired = end != null && end < today
@@ -215,6 +218,22 @@ class HabitSystemRepository internal constructor(
             savedSlot
         }
     }
+
+    suspend fun addOrUpdateMedSlot(
+        hour: Int,
+        minute: Int,
+        sceneTag: MedSceneTag,
+        itemsText: String,
+        courseEndDateIso: String? = null,
+        slotId: String? = null,
+    ): String = addOrUpdateMedSlot(
+        hour = hour,
+        minute = minute,
+        sceneTag = sceneTag,
+        items = parseMedItemsText(itemsText).map { it.medName to it.doseText },
+        courseEndDateIso = courseEndDateIso,
+        slotId = slotId,
+    )
 
     suspend fun saveOrUpdateWorkoutLink(
         weeklyTarget: Int,
@@ -378,20 +397,37 @@ class HabitSystemRepository internal constructor(
         hour: Int,
         minute: Int,
         sceneTag: MedSceneTag,
-        itemsText: String,
+        items: List<Pair<String, String>>,
     ) = mutate {
         require(hour in 0..23 && minute in 0..59)
-        val parsed = parseMedItemsText(itemsText)
-        require(parsed.isNotEmpty())
+        val cleaned = items.mapNotNull { (n, d) ->
+            val name = n.trim()
+            if (name.isEmpty()) null else name to d.trim()
+        }
+        require(cleaned.isNotEmpty()) { "Medication items cannot be empty" }
         val med = requireNotNull(meta.findPreset(HabitPresetType.MEDICATION)) { "Medication widget is missing" }
         db.withTransaction {
             val existing = meds.slotsWithItems(med.habitId).firstOrNull { it.slot.id == slotId }
                 ?: error("Unknown medication slot $slotId")
             meds.upsertSlot(existing.slot.copy(hour = hour, minute = minute, sceneTag = sceneTag))
             meds.deleteItems(slotId)
-            meds.insertItems(parsed.map { (name, dose) -> MedSlotItemEntity(newId(), slotId, name, dose) })
+            meds.insertItems(cleaned.map { (name, dose) -> MedSlotItemEntity(newId(), slotId, name, dose) })
         }
     }
+
+    suspend fun updateMedSlot(
+        slotId: String,
+        hour: Int,
+        minute: Int,
+        sceneTag: MedSceneTag,
+        itemsText: String,
+    ) = updateMedSlot(
+        slotId = slotId,
+        hour = hour,
+        minute = minute,
+        sceneTag = sceneTag,
+        items = parseMedItemsText(itemsText).map { it.medName to it.doseText },
+    )
 
     suspend fun importLoopDatabase(sourceFile: File) = mutate {
         sync.markAllPending()

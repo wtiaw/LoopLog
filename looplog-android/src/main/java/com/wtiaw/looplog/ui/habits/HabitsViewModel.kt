@@ -98,12 +98,19 @@ class HabitsViewModel(
         hour: Int,
         minute: Int,
         sceneTag: MedSceneTag,
-        itemsText: String,
+        items: List<MedItemInput>,
         onMessage: (String) -> Unit = {},
     ) {
         viewModelScope.launch {
-            runCatching { repository.updateMedSlot(slotId, hour, minute, sceneTag, itemsText) }
-                .onSuccess { onMessage("已更新用药时段") }
+            runCatching {
+                repository.updateMedSlot(
+                    slotId = slotId,
+                    hour = hour,
+                    minute = minute,
+                    sceneTag = sceneTag,
+                    items = items.map { it.name to it.amount },
+                )
+            }.onSuccess { onMessage("已更新用药时段") }
                 .onFailure { onMessage("更新时段失败：${it.message}") }
         }
     }
@@ -207,7 +214,7 @@ class HabitsViewModel(
                             hour = payload.hour,
                             minute = payload.minute,
                             sceneTag = payload.sceneTag,
-                            itemsText = payload.itemsText,
+                            items = payload.items.map { it.name to it.amount },
                             courseEndDateIso = courseEnd,
                         )
                     }
@@ -284,6 +291,7 @@ class HabitsViewModel(
                         sceneTag = slot.sceneTag,
                         sceneLabel = slot.sceneTag.toDisplayLabel(),
                         itemsSummary = slot.itemsSummary,
+                        items = slot.items.map { MedItemInput(it.medName, it.doseText) },
                         done = slot.done,
                         actualTime = slot.actualTime,
                         isDue = slot.isDue,
