@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm Soft sage rounded check ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,30C67.25,30 78,40.75 78,54C78,67.25 67.25,78 54,78C40.75,78 30,67.25 30,54C30,40.75 40.75,30 54,30Z"
+        android:strokeWidth="6.5"
+        android:strokeColor="#5B9A8B"
+        android:strokeLineCap="round" />
+    <!-- Warm coral accent arc for Train -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,30C63.8,30 72.2,35.9 76,44.3"
+        android:strokeWidth="6.5"
+        android:strokeColor="#E8835C"
+        android:strokeLineCap="round" />
+    <!-- Rounded checkmark -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43,54.5L51,62.5L65.5,46.5"
+        android:strokeWidth="6.5"
+        android:strokeColor="#5B9A8B"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
