@@ -43,6 +43,7 @@ class HabitSystemRepository internal constructor(
     internal val loop: UHabitsStore,
     private val db: LoopLogExtDatabase,
     private val clock: Clock,
+    private val onDataMutated: (() -> Unit)? = null,
 ) {
     private val meta = db.habitMeta()
     private val meds = db.medication()
@@ -83,6 +84,18 @@ class HabitSystemRepository internal constructor(
                 }
             }
         }.distinctUntilChanged()
+
+    /** One-shot snapshot for desktop AppWidgets and background actions. */
+    suspend fun getTodaySnapshotOnce(today: LocalDate = LocalDate.now(clock)): HabitsDataSnapshot =
+        mutex.withLock {
+            val now = ZonedDateTime.now(clock)
+            recoverWrites()
+            archiveExpiredMedication(today)
+            val extensions = readExtensions(today)
+            loop.readActiveHabits(today) { habits ->
+                buildHabitsSnapshot(habits, extensions, today, today, now)
+            }
+        }
 
     /** Seed the same 2000 ml goal for every profile. The profile weight remains a UI input. */
     @Suppress("UNUSED_PARAMETER")
@@ -532,6 +545,7 @@ class HabitSystemRepository internal constructor(
             recoverWrites()
             archiveExpiredMedication(LocalDate.now(clock))
             refreshTick.update { it + 1 }
+            onDataMutated?.invoke()
             result
         }
     }
@@ -591,10 +605,12 @@ class HabitSystemRepository internal constructor(
         private var instance: HabitSystemRepository? = null
 
         fun getInstance(context: Context): HabitSystemRepository = instance ?: synchronized(this) {
+            val appContext = context.applicationContext
             instance ?: HabitSystemRepository(
-                UHabitsStore(context),
-                LoopLogExtDatabase.getInstance(context),
+                UHabitsStore(appContext),
+                LoopLogExtDatabase.getInstance(appContext),
                 Clock.systemDefaultZone(),
+                onDataMutated = { com.wtiaw.looplog.widget.LoopLogWidgetRefresher.refreshAll(appContext) },
             ).also { instance = it }
         }
     }

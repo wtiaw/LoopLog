@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">LoopLog</string>
+
+    <string name="widget_today_label">LoopLog · 今日概览</string>
+    <string name="widget_today_desc">桌面一键完成今日习惯、喝水与定时用药</string>
+
+    <string name="widget_water_label">LoopLog · 每日喝水</string>
+    <string name="widget_water_desc">直观查看今日饮水进度，桌面上一点即可记录喝水</string>
+
+    <string name="widget_med_label">LoopLog · 定时用药</string>
+    <string name="widget_med_desc">展示当日饭前/饭后用药时段，桌面一键服药打卡</string>
 </resources>

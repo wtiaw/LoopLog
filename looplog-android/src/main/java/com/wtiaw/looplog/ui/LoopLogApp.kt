@@ -65,6 +65,7 @@ import com.wtiaw.looplog.ui.train.LiveWorkoutScreen
 import com.wtiaw.looplog.ui.train.TrainCallbacks
 import com.wtiaw.looplog.ui.train.TrainHubScreen
 import com.wtiaw.looplog.ui.train.TrainViewModel
+import com.wtiaw.looplog.widget.LoopLogWidgetRefresher
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -527,6 +528,15 @@ fun LoopLogApp(
                 onExportLoopDb = {
                     showSettings = false
                     exportLoopDbLauncher.launch("uhabits-looplog-backup.db")
+                },
+                onPinWidget = { kind ->
+                    val ok = LoopLogWidgetRefresher.requestPin(context, kind)
+                    showSettings = false
+                    if (ok) {
+                        showMsg("请在弹窗中确认添加「${kind.title}」到桌面")
+                    } else {
+                        showMsg("请在桌面双指捏合 → 添加小部件 → 选择 LoopLog")
+                    }
                 },
                 onOpenGuide = {
                     showSettings = false

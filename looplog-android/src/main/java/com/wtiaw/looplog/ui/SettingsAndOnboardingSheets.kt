@@ -1,6 +1,9 @@
 package com.wtiaw.looplog.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -37,6 +41,7 @@ import com.wtiaw.looplog.data.ThemeMode
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
+import com.wtiaw.looplog.widget.LoopLogWidgetKind
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +120,7 @@ fun SettingsBottomSheet(
     onProfileSave: (heightCm: Float, targetWeightKg: Float) -> Unit,
     onImportLoopDb: () -> Unit,
     onExportLoopDb: () -> Unit,
+    onPinWidget: (LoopLogWidgetKind) -> Unit = {},
     onOpenGuide: () -> Unit = {},
 ) {
     val colors = LoopLogTheme.colors
@@ -229,6 +235,49 @@ fun SettingsBottomSheet(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                 )
+            }
+
+            SectionLabel("桌面小卡片（适配小米桌面）")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LoopLogWidgetKind.entries.forEach { kind ->
+                    val accent = when (kind) {
+                        LoopLogWidgetKind.TODAY -> colors.habit
+                        LoopLogWidgetKind.WATER -> colors.water
+                        LoopLogWidgetKind.MED -> colors.med
+                    }
+                    val soft = when (kind) {
+                        LoopLogWidgetKind.TODAY -> colors.habitSoft
+                        LoopLogWidgetKind.WATER -> colors.waterSoft
+                        LoopLogWidgetKind.MED -> colors.medSoft
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(soft)
+                            .border(BorderStroke(1.dp, accent.copy(alpha = 0.28f)), RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button) { onPinWidget(kind) }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = kind.title,
+                            style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                            color = accent,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "${kind.sizeBadge} · 添加",
+                            style = typography.caption,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
 
             SectionLabel("数据与备份")

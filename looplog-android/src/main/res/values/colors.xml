@@ -1,3 +1,22 @@
 <resources>
     <color name="looplog_splash_bg">#FBF8F3</color>
+
+    <!-- Warm Soft Light Widget Palette -->
+    <color name="widget_card_bg">#FFFBF8F3</color>
+    <color name="widget_surface">#FFFFFFFF</color>
+    <color name="widget_row_bg">#FFF4EFE6</color>
+    <color name="widget_border">#FFEAE2D6</color>
+    <color name="widget_text_primary">#FF2F2925</color>
+    <color name="widget_text_secondary">#FF7A7068</color>
+    <color name="widget_text_muted">#FFA69B92</color>
+
+    <color name="widget_habit">#FF5B9A8B</color>
+    <color name="widget_habit_soft">#FFE5F2EE</color>
+    <color name="widget_water">#FF5B9BD5</color>
+    <color name="widget_water_soft">#FFE5F1FC</color>
+    <color name="widget_med">#FFD99B4E</color>
+    <color name="widget_med_soft">#FFF9F0DD</color>
+    <color name="widget_workout">#FFE8835C</color>
+    <color name="widget_workout_soft">#FFFCECE5</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
 </resources>
