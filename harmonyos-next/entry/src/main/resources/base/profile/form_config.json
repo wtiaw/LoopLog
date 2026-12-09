@@ -1,0 +1,58 @@
+{
+  "forms": [
+    {
+      "name": "TodayCard",
+      "displayName": "$string:form_today_display_name",
+      "description": "$string:form_today_description",
+      "src": "./ets/widget/TodayCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDefault": true,
+      "updateEnabled": false,
+      "supportDimensions": [
+        "2*4"
+      ],
+      "defaultDimension": "2*4"
+    },
+    {
+      "name": "WaterCard",
+      "displayName": "$string:form_water_display_name",
+      "description": "$string:form_water_description",
+      "src": "./ets/widget/WaterCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDefault": false,
+      "updateEnabled": false,
+      "supportDimensions": [
+        "2*2"
+      ],
+      "defaultDimension": "2*2"
+    },
+    {
+      "name": "MedCard",
+      "displayName": "$string:form_med_display_name",
+      "description": "$string:form_med_description",
+      "src": "./ets/widget/MedCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDefault": false,
+      "updateEnabled": false,
+      "supportDimensions": [
+        "2*4"
+      ],
+      "defaultDimension": "2*4"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "LoopLog 习惯、训练与身体日志"
+    },
+    {
+      "name": "entry_ability_desc",
+      "value": "查看和记录习惯、训练与身体数据"
+    },
+    {
+      "name": "entry_ability_label",
+      "value": "LoopLog"
+    },
+    {
+      "name": "form_today_display_name",
+      "value": "今日习惯"
+    },
+    {
+      "name": "form_today_description",
+      "value": "查看今日习惯与完成进度"
+    },
+    {
+      "name": "form_water_display_name",
+      "value": "喝水记录"
+    },
+    {
+      "name": "form_water_description",
+      "value": "查看饮水量并记录喝水"
+    },
+    {
+      "name": "form_med_display_name",
+      "value": "用药提醒"
+    },
+    {
+      "name": "form_med_description",
+      "value": "查看今日用药安排与完成情况"
+    }
+  ]
+}
