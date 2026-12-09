@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-permission
         android:name="android.permission.BLUETOOTH"
@@ -37,6 +38,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.LoopLog">
+        <meta-data android:name="android.max_aspect" android:value="2.4" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -75,7 +78,7 @@
                 android:value="User-initiated workout rest countdown timer" />
         </service>
 
-        <!-- Xiaomi HyperOS / Android Desktop Home Screen Widgets -->
+        <!-- HarmonyOS, Xiaomi HyperOS, and Android home screen widgets -->
         <receiver
             android:name=".widget.LoopLogTodayWidgetProvider"
             android:exported="true"
@@ -85,6 +88,8 @@
                 <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -95,6 +100,9 @@
             <meta-data
                 android:name="miuiWidgetRefresh"
                 android:value="exposure" />
+            <meta-data
+                android:name="huawei.android.widget.support_dark_mode"
+                android:value="true" />
         </receiver>
 
         <receiver
@@ -106,6 +114,8 @@
                 <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -116,6 +126,9 @@
             <meta-data
                 android:name="miuiWidgetRefresh"
                 android:value="exposure" />
+            <meta-data
+                android:name="huawei.android.widget.support_dark_mode"
+                android:value="true" />
         </receiver>
 
         <receiver
@@ -127,6 +140,8 @@
                 <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -137,6 +152,9 @@
             <meta-data
                 android:name="miuiWidgetRefresh"
                 android:value="exposure" />
+            <meta-data
+                android:name="huawei.android.widget.support_dark_mode"
+                android:value="true" />
         </receiver>
     </application>
 </manifest>

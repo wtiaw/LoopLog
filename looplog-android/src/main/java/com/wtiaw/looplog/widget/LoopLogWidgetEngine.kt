@@ -5,8 +5,10 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.ColorRes
 import androidx.core.content.ContextCompat
 import com.wtiaw.looplog.MainActivity
 import com.wtiaw.looplog.R
@@ -103,6 +105,18 @@ object LoopLogWidgetRefresher {
         views.setTextViewText(R.id.widget_water_target, "/ $targetMl ml")
         views.setProgressBar(R.id.widget_water_progress, 100, pct, false)
 
+        val goalReached = water != null && water.targetMl > 0 && currentMl >= targetMl
+        views.setTextViewText(R.id.widget_water_percent, "$pct%")
+        views.setInt(
+            R.id.widget_water_percent,
+            "setBackgroundResource",
+            if (goalReached) R.drawable.widget_pill_habit_soft else R.drawable.widget_pill_water_soft,
+        )
+        views.setTextColor(
+            R.id.widget_water_percent,
+            ContextCompat.getColor(context, if (goalReached) R.color.widget_habit else R.color.widget_water),
+        )
+
         views.setTextViewText(R.id.widget_water_btn_1, "+${steps[0]}")
         views.setTextViewText(R.id.widget_water_btn_2, "+${steps[1]}")
         views.setOnClickPendingIntent(
@@ -123,27 +137,36 @@ object LoopLogWidgetRefresher {
         val slots = snapshot.medWidget?.slots.orEmpty()
         val doneCount = slots.count { it.done }
         val totalCount = slots.size
-        views.setTextViewText(R.id.widget_med_badge, "$doneCount / $totalCount")
-
         val allDone = totalCount > 0 && doneCount == totalCount
+
+        views.setTextViewText(
+            R.id.widget_med_badge,
+            if (allDone) "✓ 全部已服" else "$doneCount / $totalCount",
+        )
         views.setInt(
             R.id.widget_med_badge,
             "setBackgroundResource",
             if (allDone) R.drawable.widget_pill_habit_soft else R.drawable.widget_pill_med_soft,
         )
-        views.setTextColor(
+        views.setDynamicTextColor(
+            context,
             R.id.widget_med_badge,
-            ContextCompat.getColor(context, if (allDone) R.color.widget_habit else R.color.widget_med),
+            if (allDone) R.color.widget_habit else R.color.widget_med_time_text,
         )
 
         if (slots.isEmpty()) {
             views.setViewVisibility(R.id.widget_med_empty, View.VISIBLE)
             views.setViewVisibility(R.id.widget_med_list, View.GONE)
+            views.setViewVisibility(R.id.widget_med_footer, View.GONE)
             return views
         }
 
         views.setViewVisibility(R.id.widget_med_empty, View.GONE)
         views.setViewVisibility(R.id.widget_med_list, View.VISIBLE)
+        views.setViewVisibility(
+            R.id.widget_med_footer,
+            if (slots.size <= 2) View.VISIBLE else View.GONE,
+        )
 
         val rowIds = intArrayOf(R.id.widget_med_row_0, R.id.widget_med_row_1, R.id.widget_med_row_2)
         val timeIds = intArrayOf(R.id.widget_med_time_0, R.id.widget_med_time_1, R.id.widget_med_time_2)
@@ -189,7 +212,7 @@ object LoopLogWidgetRefresher {
             }
             views.setTextViewText(actionIds[i], actionLabel)
             views.setInt(actionIds[i], "setBackgroundResource", actionBg)
-            views.setTextColor(actionIds[i], ContextCompat.getColor(context, actionColor))
+            views.setDynamicTextColor(context, actionIds[i], actionColor)
 
             val pi = medActionPendingIntent(context, slot.slotId, 3000 + i)
             views.setOnClickPendingIntent(rowIds[i], pi)
@@ -205,26 +228,48 @@ object LoopLogWidgetRefresher {
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_today)
         views.setOnClickPendingIntent(R.id.widget_today_root, openAppPendingIntent(context, 1003))
-        views.setTextViewText(R.id.widget_today_date, formatWidgetDate(today))
+        views.setTextViewText(R.id.widget_today_cal_day, today.dayOfMonth.toString())
+        views.setTextViewText(R.id.widget_today_date, formatWidgetMonthWeekday(today))
 
         val items = buildTodayQuickItems(snapshot)
         val totalItems = countTotalDailyItems(snapshot)
         val doneItems = countDoneDailyItems(snapshot)
+        val allDone = totalItems > 0 && doneItems == totalItems
         views.setTextViewText(
             R.id.widget_today_badge,
-            if (totalItems > 0) "$doneItems / $totalItems" else "0 / 0",
+            when {
+                allDone -> "✓ 今日全达成"
+                totalItems > 0 -> "$doneItems / $totalItems"
+                else -> "0 / 0"
+            },
+        )
+        views.setInt(
+            R.id.widget_today_badge,
+            "setBackgroundResource",
+            if (allDone) R.drawable.widget_pill_habit_primary else R.drawable.widget_pill_habit_soft,
+        )
+        views.setDynamicTextColor(
+            context,
+            R.id.widget_today_badge,
+            if (allDone) R.color.widget_on_accent else R.color.widget_habit,
         )
 
         if (items.isEmpty()) {
             views.setViewVisibility(R.id.widget_today_empty, View.VISIBLE)
             views.setViewVisibility(R.id.widget_today_list, View.GONE)
+            views.setViewVisibility(R.id.widget_today_footer, View.GONE)
             return views
         }
 
         views.setViewVisibility(R.id.widget_today_empty, View.GONE)
         views.setViewVisibility(R.id.widget_today_list, View.VISIBLE)
+        views.setViewVisibility(
+            R.id.widget_today_footer,
+            if (items.size <= 2) View.VISIBLE else View.GONE,
+        )
 
         val rowIds = intArrayOf(R.id.widget_today_row_0, R.id.widget_today_row_1, R.id.widget_today_row_2)
+        val dotIds = intArrayOf(R.id.widget_today_dot_0, R.id.widget_today_dot_1, R.id.widget_today_dot_2)
         val titleIds = intArrayOf(R.id.widget_today_title_0, R.id.widget_today_title_1, R.id.widget_today_title_2)
         val subIds = intArrayOf(R.id.widget_today_sub_0, R.id.widget_today_sub_1, R.id.widget_today_sub_2)
         val actionIds = intArrayOf(R.id.widget_today_action_0, R.id.widget_today_action_1, R.id.widget_today_action_2)
@@ -236,12 +281,18 @@ object LoopLogWidgetRefresher {
                 continue
             }
             views.setViewVisibility(rowIds[i], View.VISIBLE)
+            views.setImageViewResource(dotIds[i], entry.dotDrawableRes)
             views.setTextViewText(titleIds[i], entry.title)
-            views.setTextViewText(subIds[i], entry.subtitle)
+            if (entry.subtitle.isBlank()) {
+                views.setViewVisibility(subIds[i], View.GONE)
+            } else {
+                views.setViewVisibility(subIds[i], View.VISIBLE)
+                views.setTextViewText(subIds[i], entry.subtitle)
+            }
             views.setTextViewText(actionIds[i], entry.actionText)
             views.setInt(rowIds[i], "setBackgroundResource", entry.rowBgRes)
             views.setInt(actionIds[i], "setBackgroundResource", entry.actionBgRes)
-            views.setTextColor(actionIds[i], ContextCompat.getColor(context, entry.actionTextColorRes))
+            views.setDynamicTextColor(context, actionIds[i], entry.actionTextColorRes)
 
             val pi = when (entry.action) {
                 is TodayQuickAction.AddWater -> waterActionPendingIntent(context, entry.action.ml, 4000 + i)
@@ -264,6 +315,7 @@ object LoopLogWidgetRefresher {
         val title: String,
         val subtitle: String,
         val actionText: String,
+        val dotDrawableRes: Int,
         val rowBgRes: Int,
         val actionBgRes: Int,
         val actionTextColorRes: Int,
@@ -281,6 +333,7 @@ object LoopLogWidgetRefresher {
                 title = "每日喝水",
                 subtitle = "${water.todayMl}/${water.targetMl}ml",
                 actionText = "+${step}ml",
+                dotDrawableRes = R.drawable.widget_dot_water,
                 rowBgRes = if (done) R.drawable.widget_row_done_bg else R.drawable.widget_row_bg,
                 actionBgRes = R.drawable.widget_pill_water_primary,
                 actionTextColorRes = R.color.widget_on_accent,
@@ -295,9 +348,10 @@ object LoopLogWidgetRefresher {
             ?: medSlots.firstOrNull()
         pickedSlot?.let { slot ->
             result += TodayQuickRow(
-                title = "${slot.planTime} ${slot.sceneTag.toShortZhLabel()} · ${slot.itemsSummary}",
-                subtitle = "",
-                actionText = if (slot.done) "✓ 已服" else "服药",
+                title = "${slot.planTime} · ${slot.itemsSummary}",
+                subtitle = slot.sceneTag.toShortZhLabel(),
+                actionText = if (slot.done) "✓" else "服药",
+                dotDrawableRes = if (slot.isDue && !slot.done) R.drawable.widget_dot_workout else R.drawable.widget_dot_med,
                 rowBgRes = when {
                     slot.done -> R.drawable.widget_row_done_bg
                     slot.isDue -> R.drawable.widget_row_due_bg
@@ -325,7 +379,8 @@ object LoopLogWidgetRefresher {
             result += TodayQuickRow(
                 title = habit.name,
                 subtitle = habit.meta,
-                actionText = if (habit.todayDone) "✓ 已打卡" else "打卡",
+                actionText = if (habit.todayDone) "✓" else "打卡",
+                dotDrawableRes = R.drawable.widget_dot_habit,
                 rowBgRes = if (habit.todayDone) R.drawable.widget_row_done_bg else R.drawable.widget_row_bg,
                 actionBgRes = if (habit.todayDone) R.drawable.widget_pill_habit_primary else R.drawable.widget_pill_surface,
                 actionTextColorRes = if (habit.todayDone) R.color.widget_on_accent else R.color.widget_text_primary,
@@ -401,6 +456,18 @@ object LoopLogWidgetRefresher {
         )
     }
 
+    private fun RemoteViews.setDynamicTextColor(
+        context: Context,
+        viewId: Int,
+        @ColorRes colorRes: Int,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setColorStateList(viewId, "setTextColor", colorRes)
+        } else {
+            setTextColor(viewId, ContextCompat.getColor(context, colorRes))
+        }
+    }
+
     private fun MedSceneTag.toShortZhLabel(): String = when (this) {
         MedSceneTag.BEFORE_MEAL -> "饭前"
         MedSceneTag.AFTER_MEAL -> "饭后"
@@ -408,7 +475,7 @@ object LoopLogWidgetRefresher {
         MedSceneTag.BEDTIME -> "睡前"
     }
 
-    private fun formatWidgetDate(date: LocalDate): String {
+    private fun formatWidgetMonthWeekday(date: LocalDate): String {
         val week = when (date.dayOfWeek) {
             DayOfWeek.MONDAY -> "周一"
             DayOfWeek.TUESDAY -> "周二"
@@ -418,6 +485,6 @@ object LoopLogWidgetRefresher {
             DayOfWeek.SATURDAY -> "周六"
             DayOfWeek.SUNDAY -> "周日"
         }
-        return "今日 · ${date.monthValue}月${date.dayOfMonth}日 $week"
+        return "${date.monthValue}月 · $week"
     }
 }

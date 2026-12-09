@@ -19,4 +19,39 @@
     <color name="widget_workout">#FFF09C79</color>
     <color name="widget_workout_soft">#FF3D271F</color>
     <color name="widget_on_accent">#FF1D1916</color>
+
+    <!-- Soft Tinted Gradient Backdrops & Floating Inner Cards (Dark) -->
+    <color name="widget_card_water_start">#FF1A2531</color>
+    <color name="widget_card_water_end">#FF1F1C1A</color>
+    <color name="widget_card_water_border">#FF2D3C4C</color>
+    <color name="widget_water_pill_border">#FF32485E</color>
+    <color name="widget_water_progress_start">#FF8BC2F2</color>
+    <color name="widget_water_progress_end">#FF62A0DB</color>
+    <color name="widget_water_track">#FF253240</color>
+
+    <color name="widget_card_med_start">#FF292219</color>
+    <color name="widget_card_med_end">#FF1E1A17</color>
+    <color name="widget_card_med_border">#FF3F3426</color>
+    <color name="widget_med_pill_border">#FF4E3E2A</color>
+    <color name="widget_med_time_pill_bg">#FF392D1E</color>
+    <color name="widget_med_time_text">#FFE8BA78</color>
+    <color name="widget_med_scene_pill_bg">#FF352F2A</color>
+
+    <color name="widget_card_today_start">#FF1B2925</color>
+    <color name="widget_card_today_end">#FF1E1A17</color>
+    <color name="widget_card_today_border">#FF2E403A</color>
+    <color name="widget_today_cal_bg">#FF233832</color>
+    <color name="widget_today_cal_border">#FF334F47</color>
+    <color name="widget_today_cal_day">#FF8AD4C2</color>
+
+    <color name="widget_row_border">#FF3B342E</color>
+    <color name="widget_row_done_bg">#FF202F2A</color>
+    <color name="widget_row_done_border">#FF2E453D</color>
+    <color name="widget_row_due_bg">#FF34231D</color>
+    <color name="widget_row_due_border">#FF503429</color>
+    <color name="widget_habit_pill_border">#FF314D46</color>
+    <color name="widget_pill_surface_bg">#FF352F2A</color>
+    <color name="widget_pill_surface_border">#FF48403A</color>
+    <color name="widget_footer_bg">#66292420</color>
+    <color name="widget_footer_border">#FF362F2A</color>
 </resources>

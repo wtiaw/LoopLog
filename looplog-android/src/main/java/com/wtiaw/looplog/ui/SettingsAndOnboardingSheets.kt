@@ -41,6 +41,8 @@ import com.wtiaw.looplog.data.ThemeMode
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
+import com.wtiaw.looplog.platform.DeviceOsFamily
+import com.wtiaw.looplog.platform.DevicePlatform
 import com.wtiaw.looplog.widget.LoopLogWidgetKind
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,6 +115,7 @@ fun OnboardingModuleSheet(
 @Composable
 fun SettingsBottomSheet(
     settings: AppUserSettings,
+    deviceOsFamily: DeviceOsFamily,
     onDismiss: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onTrainToggle: (Boolean) -> Unit,
@@ -120,6 +123,7 @@ fun SettingsBottomSheet(
     onProfileSave: (heightCm: Float, targetWeightKg: Float) -> Unit,
     onImportLoopDb: () -> Unit,
     onExportLoopDb: () -> Unit,
+    onOpenBackgroundKeepAliveSettings: () -> Unit,
     onPinWidget: (LoopLogWidgetKind) -> Unit = {},
     onOpenGuide: () -> Unit = {},
 ) {
@@ -237,7 +241,7 @@ fun SettingsBottomSheet(
                 )
             }
 
-            SectionLabel("桌面小卡片（适配小米桌面）")
+            SectionLabel(DevicePlatform.widgetSectionTitle(deviceOsFamily))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -279,6 +283,11 @@ fun SettingsBottomSheet(
                     }
                 }
             }
+            LoopLogPillButton(
+                text = DevicePlatform.keepAliveButtonLabel(deviceOsFamily),
+                onClick = onOpenBackgroundKeepAliveSettings,
+                style = LoopLogButtonStyle.MUTED,
+            )
 
             SectionLabel("数据与备份")
             Row(

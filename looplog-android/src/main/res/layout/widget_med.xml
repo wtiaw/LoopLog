@@ -3,10 +3,11 @@
     android:id="@+id/widget_med_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_card_bg"
+    android:background="@drawable/widget_card_bg_med"
     android:clipToOutline="true"
     android:orientation="vertical"
-    android:padding="13dp">
+    android:paddingHorizontal="13dp"
+    android:paddingVertical="11dp">
 
     <!-- Header -->
     <LinearLayout
@@ -44,10 +45,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_med_soft"
+            android:fontFeatureSettings="tnum"
             android:paddingHorizontal="9dp"
             android:paddingVertical="3dp"
             android:text="1 / 3"
-            android:textColor="@color/widget_med"
+            android:textColor="@color/widget_med_time_text"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -57,21 +59,24 @@
         android:id="@+id/widget_med_empty"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1"
+        android:background="@drawable/widget_empty_bg"
         android:gravity="center"
+        android:padding="12dp"
         android:text="点击前往 LoopLog 添加用药时段"
         android:textColor="@color/widget_text_muted"
         android:textSize="12sp"
         android:visibility="gone" />
 
-    <!-- Slots Container (up to 3 slots) -->
+    <!-- Slots Container (up to 3 floating slot cards, top-anchored) -->
     <LinearLayout
         android:id="@+id/widget_med_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="7dp"
         android:layout_weight="1"
-        android:gravity="center_vertical"
+        android:gravity="top"
         android:orientation="vertical">
 
         <!-- Slot 1 -->
@@ -82,31 +87,38 @@
             android:background="@drawable/widget_row_done_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp">
+            android:paddingHorizontal="9dp">
 
             <TextView
                 android:id="@+id/widget_med_time_0"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/widget_pill_med_time"
+                android:fontFeatureSettings="tnum"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
                 android:text="07:30"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="12sp"
+                android:textColor="@color/widget_med_time_text"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_med_scene_0"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/widget_pill_scene"
+                android:paddingHorizontal="5dp"
+                android:paddingVertical="2dp"
                 android:text="饭前"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
 
             <TextView
                 android:id="@+id/widget_med_items_0"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="6dp"
+                android:layout_marginHorizontal="7dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
@@ -120,7 +132,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="24dp"
                 android:background="@drawable/widget_pill_habit_soft"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
+                android:minWidth="48dp"
                 android:paddingHorizontal="10dp"
                 android:text="✓ 07:34"
                 android:textColor="@color/widget_habit"
@@ -137,31 +151,38 @@
             android:background="@drawable/widget_row_due_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp">
+            android:paddingHorizontal="9dp">
 
             <TextView
                 android:id="@+id/widget_med_time_1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/widget_pill_med_time"
+                android:fontFeatureSettings="tnum"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
                 android:text="12:30"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="12sp"
+                android:textColor="@color/widget_med_time_text"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_med_scene_1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/widget_pill_scene"
+                android:paddingHorizontal="5dp"
+                android:paddingVertical="2dp"
                 android:text="饭后"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
 
             <TextView
                 android:id="@+id/widget_med_items_1"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="6dp"
+                android:layout_marginHorizontal="7dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
@@ -176,6 +197,7 @@
                 android:layout_height="24dp"
                 android:background="@drawable/widget_pill_workout_primary"
                 android:gravity="center"
+                android:minWidth="48dp"
                 android:paddingHorizontal="10dp"
                 android:text="服药"
                 android:textColor="@color/widget_on_accent"
@@ -192,31 +214,38 @@
             android:background="@drawable/widget_row_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp">
+            android:paddingHorizontal="9dp">
 
             <TextView
                 android:id="@+id/widget_med_time_2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/widget_pill_med_time"
+                android:fontFeatureSettings="tnum"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
                 android:text="19:00"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="12sp"
+                android:textColor="@color/widget_med_time_text"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_med_scene_2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/widget_pill_scene"
+                android:paddingHorizontal="5dp"
+                android:paddingVertical="2dp"
                 android:text="饭后"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
 
             <TextView
                 android:id="@+id/widget_med_items_2"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="6dp"
+                android:layout_marginHorizontal="7dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
@@ -231,6 +260,7 @@
                 android:layout_height="24dp"
                 android:background="@drawable/widget_pill_surface"
                 android:gravity="center"
+                android:minWidth="48dp"
                 android:paddingHorizontal="10dp"
                 android:text="服药"
                 android:textColor="@color/widget_text_primary"
@@ -238,4 +268,18 @@
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Gentle Footer Hint (visible when only 1-2 slots) -->
+    <TextView
+        android:id="@+id/widget_med_footer"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/widget_footer_bg"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="点击卡片管理全部用药时段 ›"
+        android:textColor="@color/widget_text_muted"
+        android:textSize="11sp"
+        android:visibility="gone" />
 </LinearLayout>

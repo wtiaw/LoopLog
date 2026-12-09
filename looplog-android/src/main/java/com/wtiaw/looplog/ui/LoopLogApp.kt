@@ -2,6 +2,7 @@ package com.wtiaw.looplog.ui
 
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -51,6 +52,7 @@ import com.wtiaw.looplog.designsystem.LoopLogFloatingBottomBar
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.NavTabItem
 import com.wtiaw.looplog.designsystem.TrackCalendarDotsIcon
+import com.wtiaw.looplog.platform.DevicePlatform
 import com.wtiaw.looplog.ui.body.BodyScreen
 import com.wtiaw.looplog.ui.body.BodyScreenCallbacks
 import com.wtiaw.looplog.ui.body.BodyViewModel
@@ -506,8 +508,10 @@ fun LoopLogApp(
         }
 
         if (showSettings) {
+            val deviceOsFamily = DevicePlatform.current()
             SettingsBottomSheet(
                 settings = settings,
+                deviceOsFamily = deviceOsFamily,
                 onDismiss = { showSettings = false },
                 onThemeModeChange = { mode ->
                     scope.launch { preferencesRepository.setThemeMode(mode) }
@@ -529,13 +533,19 @@ fun LoopLogApp(
                     showSettings = false
                     exportLoopDbLauncher.launch("uhabits-looplog-backup.db")
                 },
+                onOpenBackgroundKeepAliveSettings = {
+                    if (!DevicePlatform.openBackgroundKeepAliveSettings(context)) {
+                        Toast.makeText(context, "未能打开系统应用设置", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 onPinWidget = { kind ->
-                    val ok = LoopLogWidgetRefresher.requestPin(context, kind)
+                    val ok = runCatching { LoopLogWidgetRefresher.requestPin(context, kind) }.getOrDefault(false)
                     showSettings = false
                     if (ok) {
                         showMsg("请在弹窗中确认添加「${kind.title}」到桌面")
                     } else {
-                        showMsg("请在桌面双指捏合 → 添加小部件 → 选择 LoopLog")
+                        Toast.makeText(context, DevicePlatform.widgetPinFallbackHint(deviceOsFamily), Toast.LENGTH_LONG)
+                            .show()
                     }
                 },
                 onOpenGuide = {

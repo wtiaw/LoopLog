@@ -3,49 +3,70 @@
     android:id="@+id/widget_today_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_card_bg"
+    android:background="@drawable/widget_card_bg_today"
     android:clipToOutline="true"
     android:orientation="vertical"
-    android:padding="13dp">
+    android:paddingHorizontal="13dp"
+    android:paddingVertical="11dp">
 
-    <!-- Header -->
+    <!-- Header: Calendar Day Squircle Badge + Date/Title + Completion Pill -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <FrameLayout
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:background="@drawable/widget_icon_bg_habit">
-
-            <ImageView
-                android:layout_width="15dp"
-                android:layout_height="15dp"
-                android:layout_gravity="center"
-                android:contentDescription="@string/widget_today_label"
-                android:src="@drawable/ic_widget_habit" />
-        </FrameLayout>
-
         <TextView
-            android:id="@+id/widget_today_date"
+            android:id="@+id/widget_today_cal_day"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/widget_today_cal_badge"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="9"
+            android:textColor="@color/widget_today_cal_day"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="9dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="今日习惯 · 12月9日"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_today_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="12月 · 周三"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/widget_today_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="今日习惯"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/widget_today_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_habit_soft"
+            android:fontFeatureSettings="tnum"
             android:paddingHorizontal="9dp"
             android:paddingVertical="3dp"
             android:text="2 / 3"
@@ -59,32 +80,43 @@
         android:id="@+id/widget_today_empty"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1"
+        android:background="@drawable/widget_empty_bg"
         android:gravity="center"
+        android:padding="12dp"
         android:text="点击打开 LoopLog，新建第一个习惯"
         android:textColor="@color/widget_text_muted"
         android:textSize="12sp"
         android:visibility="gone" />
 
-    <!-- Up to 3 Quick-Action Rows -->
+    <!-- Up to 3 Floating Quick-Action Rows (top-anchored) -->
     <LinearLayout
         android:id="@+id/widget_today_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="7dp"
         android:layout_weight="1"
-        android:gravity="center_vertical"
+        android:gravity="top"
         android:orientation="vertical">
 
         <!-- Row 0 -->
         <LinearLayout
             android:id="@+id/widget_today_row_0"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
+            android:layout_height="33dp"
             android:background="@drawable/widget_row_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="10dp">
+
+            <ImageView
+                android:id="@+id/widget_today_dot_0"
+                android:layout_width="4dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_dot_water" />
 
             <TextView
                 android:id="@+id/widget_today_title_0"
@@ -103,8 +135,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="6dp"
+                android:fontFeatureSettings="tnum"
                 android:maxLines="1"
-                android:text="1450 / 2000 ml"
+                android:text="1450/2000ml"
                 android:textColor="@color/widget_text_secondary"
                 android:textSize="11sp" />
 
@@ -113,8 +146,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="24dp"
                 android:background="@drawable/widget_pill_water_primary"
+                android:fontFeatureSettings="tnum"
                 android:gravity="center"
-                android:paddingHorizontal="10dp"
+                android:minWidth="44dp"
+                android:paddingHorizontal="9dp"
                 android:text="+200ml"
                 android:textColor="@color/widget_on_accent"
                 android:textSize="11sp"
@@ -125,12 +160,20 @@
         <LinearLayout
             android:id="@+id/widget_today_row_1"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
+            android:layout_height="33dp"
             android:layout_marginTop="5dp"
             android:background="@drawable/widget_row_due_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="10dp">
+
+            <ImageView
+                android:id="@+id/widget_today_dot_1"
+                android:layout_width="4dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_dot_workout" />
 
             <TextView
                 android:id="@+id/widget_today_title_1"
@@ -139,7 +182,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="12:30 饭后 · 维D3 2粒"
+                android:text="12:30 · 维D3 2粒"
                 android:textColor="@color/widget_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -150,7 +193,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="6dp"
                 android:maxLines="1"
-                android:text=""
+                android:text="饭后"
                 android:textColor="@color/widget_text_secondary"
                 android:textSize="11sp" />
 
@@ -160,7 +203,8 @@
                 android:layout_height="24dp"
                 android:background="@drawable/widget_pill_workout_primary"
                 android:gravity="center"
-                android:paddingHorizontal="10dp"
+                android:minWidth="44dp"
+                android:paddingHorizontal="9dp"
                 android:text="服药"
                 android:textColor="@color/widget_on_accent"
                 android:textSize="11sp"
@@ -171,12 +215,20 @@
         <LinearLayout
             android:id="@+id/widget_today_row_2"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
+            android:layout_height="33dp"
             android:layout_marginTop="5dp"
             android:background="@drawable/widget_row_done_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="10dp">
+
+            <ImageView
+                android:id="@+id/widget_today_dot_2"
+                android:layout_width="4dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_dot_habit" />
 
             <TextView
                 android:id="@+id/widget_today_title_2"
@@ -206,11 +258,26 @@
                 android:layout_height="24dp"
                 android:background="@drawable/widget_pill_habit_primary"
                 android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="✓ 已打卡"
+                android:minWidth="44dp"
+                android:paddingHorizontal="9dp"
+                android:text="✓"
                 android:textColor="@color/widget_on_accent"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Gentle Footer Hint (visible when only 1-2 items) -->
+    <TextView
+        android:id="@+id/widget_today_footer"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/widget_footer_bg"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="点击卡片打开 LoopLog 查看全部习惯 ›"
+        android:textColor="@color/widget_text_muted"
+        android:textSize="11sp"
+        android:visibility="gone" />
 </LinearLayout>

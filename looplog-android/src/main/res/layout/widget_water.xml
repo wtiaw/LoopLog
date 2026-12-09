@@ -3,12 +3,13 @@
     android:id="@+id/widget_water_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_card_bg"
+    android:background="@drawable/widget_card_bg_water"
     android:clipToOutline="true"
     android:orientation="vertical"
-    android:padding="13dp">
+    android:paddingHorizontal="13dp"
+    android:paddingVertical="12dp">
 
-    <!-- Header: Water Icon + Title -->
+    <!-- Header: Water Icon Badge + Title + Percentage Pill -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -40,9 +41,24 @@
             android:textColor="@color/widget_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_water_percent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/widget_pill_water_soft"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2dp"
+            android:text="72%"
+            android:textColor="@color/widget_water"
+            android:textSize="11sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Main Metric -->
+    <!-- Main Hero Metric + Dual-Tone Progress Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -60,10 +76,12 @@
                 android:id="@+id/widget_water_current"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
+                android:maxLines="1"
                 android:text="1450"
                 android:textColor="@color/widget_water"
-                android:textSize="24sp"
+                android:textSize="28sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -71,8 +89,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginBottom="2dp"
+                android:layout_marginBottom="3dp"
                 android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
                 android:maxLines="1"
                 android:text="/ 2000 ml"
                 android:textColor="@color/widget_text_secondary"
@@ -83,7 +102,7 @@
             android:id="@+id/widget_water_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="8dp"
+            android:layout_height="10dp"
             android:layout_marginTop="8dp"
             android:max="100"
             android:progress="72"
@@ -99,9 +118,10 @@
         <TextView
             android:id="@+id/widget_water_btn_1"
             android:layout_width="0dp"
-            android:layout_height="30dp"
+            android:layout_height="32dp"
             android:layout_weight="1"
             android:background="@drawable/widget_pill_water_soft"
+            android:fontFeatureSettings="tnum"
             android:gravity="center"
             android:maxLines="1"
             android:text="+200"
@@ -112,10 +132,11 @@
         <TextView
             android:id="@+id/widget_water_btn_2"
             android:layout_width="0dp"
-            android:layout_height="30dp"
-            android:layout_marginStart="6dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:background="@drawable/widget_pill_water_primary"
+            android:fontFeatureSettings="tnum"
             android:gravity="center"
             android:maxLines="1"
             android:text="+300"

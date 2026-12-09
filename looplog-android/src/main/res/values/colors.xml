@@ -10,13 +10,48 @@
     <color name="widget_text_secondary">#FF7A7068</color>
     <color name="widget_text_muted">#FFA69B92</color>
 
-    <color name="widget_habit">#FF5B9A8B</color>
+    <color name="widget_habit">#FF4E8F80</color>
     <color name="widget_habit_soft">#FFE5F2EE</color>
-    <color name="widget_water">#FF5B9BD5</color>
-    <color name="widget_water_soft">#FFE5F1FC</color>
+    <color name="widget_water">#FF4B8FD2</color>
+    <color name="widget_water_soft">#FFE6F2FC</color>
     <color name="widget_med">#FFD99B4E</color>
     <color name="widget_med_soft">#FFF9F0DD</color>
     <color name="widget_workout">#FFE8835C</color>
     <color name="widget_workout_soft">#FFFCECE5</color>
     <color name="widget_on_accent">#FFFFFFFF</color>
+
+    <!-- Soft Tinted Gradient Backdrops & Floating Inner Cards (Light) -->
+    <color name="widget_card_water_start">#FFF1F8FF</color>
+    <color name="widget_card_water_end">#FFFFFFFF</color>
+    <color name="widget_card_water_border">#FFDCEBF8</color>
+    <color name="widget_water_pill_border">#FFC6E0F5</color>
+    <color name="widget_water_progress_start">#FF74B3E8</color>
+    <color name="widget_water_progress_end">#FF488CD0</color>
+    <color name="widget_water_track">#FFE1EFFB</color>
+
+    <color name="widget_card_med_start">#FFFFF7EC</color>
+    <color name="widget_card_med_end">#FFFFFFFF</color>
+    <color name="widget_card_med_border">#FFF0E2CC</color>
+    <color name="widget_med_pill_border">#FFECD8B8</color>
+    <color name="widget_med_time_pill_bg">#FFFBF1E1</color>
+    <color name="widget_med_time_text">#FFA86E24</color>
+    <color name="widget_med_scene_pill_bg">#FFF4EEE6</color>
+
+    <color name="widget_card_today_start">#FFF2FAF7</color>
+    <color name="widget_card_today_end">#FFFDFBF7</color>
+    <color name="widget_card_today_border">#FFD9EAE4</color>
+    <color name="widget_today_cal_bg">#FFE2F2ED</color>
+    <color name="widget_today_cal_border">#FFC8E3DA</color>
+    <color name="widget_today_cal_day">#FF3C7B6C</color>
+
+    <color name="widget_row_border">#FFEEE7DC</color>
+    <color name="widget_row_done_bg">#FFF0F8F5</color>
+    <color name="widget_row_done_border">#FFD6EAE2</color>
+    <color name="widget_row_due_bg">#FFFFF3EE</color>
+    <color name="widget_row_due_border">#FFF7D8CB</color>
+    <color name="widget_habit_pill_border">#FFCBE4DC</color>
+    <color name="widget_pill_surface_bg">#FFF5EFE7</color>
+    <color name="widget_pill_surface_border">#FFE3DBD0</color>
+    <color name="widget_footer_bg">#99FFFFFF</color>
+    <color name="widget_footer_border">#FFEAE3D8</color>
 </resources>

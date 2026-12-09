@@ -2,14 +2,18 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
-            <solid android:color="@color/widget_water_soft" />
+            <solid android:color="@color/widget_water_track" />
             <corners android:radius="100dp" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
         <clip>
             <shape android:shape="rectangle">
-                <solid android:color="@color/widget_water" />
+                <gradient
+                    android:angle="0"
+                    android:endColor="@color/widget_water_progress_end"
+                    android:startColor="@color/widget_water_progress_start"
+                    android:type="linear" />
                 <corners android:radius="100dp" />
             </shape>
         </clip>

@@ -20,16 +20,7 @@ abstract class BaseLoopLogWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        val pendingResult = goAsync()
-        widgetScope.launch {
-            try {
-                LoopLogWidgetRefresher.refreshAllSync(context)
-            } catch (_: Throwable) {
-                // Keep previous widget views if storage is momentarily busy.
-            } finally {
-                pendingResult.finish()
-            }
-        }
+        refreshAllAsync(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -66,18 +57,24 @@ abstract class BaseLoopLogWidgetProvider : AppWidgetProvider() {
             LoopLogWidgetActions.ACTION_REFRESH_ALL,
             LoopLogWidgetActions.ACTION_MIUI_EXPOSURE_UPDATE,
             Intent.ACTION_DATE_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED -> {
-                val pendingResult = goAsync()
-                widgetScope.launch {
-                    try {
-                        LoopLogWidgetRefresher.refreshAllSync(context)
-                    } catch (_: Throwable) {
-                    } finally {
-                        pendingResult.finish()
-                    }
-                }
-            }
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED -> refreshAllAsync(context)
             else -> super.onReceive(context, intent)
+        }
+    }
+
+    private fun refreshAllAsync(context: Context) {
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        widgetScope.launch {
+            try {
+                LoopLogWidgetRefresher.refreshAllSync(appContext)
+            } catch (_: Throwable) {
+                // Keep previous widget views if storage is momentarily busy.
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 
