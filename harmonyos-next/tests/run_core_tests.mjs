@@ -77,16 +77,21 @@ test('PPL preserves Android rotation, exercise order and set targets', async () 
   const { BUILT_IN_EXERCISES, DEFAULT_PPL_TEMPLATES, defaultTemplateSetCount } =
     await import(core + 'BuiltInWorkoutSeeds.ets');
   const ids = new Set(BUILT_IN_EXERCISES.map(e => e.id));
-  assert.deepEqual(DEFAULT_PPL_TEMPLATES.map(t => [t.id, t.splitShort]), [['push', '推'], ['pull', '拉'], ['legs', '腿']]);
-  assert.deepEqual(DEFAULT_PPL_TEMPLATES.map(t => t.exerciseIds), [
+  const ppl = DEFAULT_PPL_TEMPLATES.slice(0, 3);
+  assert.deepEqual(ppl.map(t => [t.id, t.splitShort]), [['push', '推'], ['pull', '拉'], ['legs', '腿']]);
+  assert.deepEqual(ppl.map(t => t.exerciseIds), [
     ['barbell-bench-press', 'incline-dumbbell-press', 'dumbbell-shoulder-press', 'dumbbell-lateral-raise', 'cable-triceps-pushdown'],
     ['lat-pulldown', 'barbell-row', 'seated-cable-row', 'reverse-pec-deck', 'dumbbell-curl'],
-    ['barbell-back-squat', 'romanian-deadlift', 'seated-leg-curl', 'standing-calf-raise', 'plank'],
+    ['barbell-back-squat', 'romanian-deadlift', 'seated-leg-curl', 'standing-calf-raise', 'cable-crunch'],
   ]);
   for (const template of DEFAULT_PPL_TEMPLATES) {
     assert.ok(template.exerciseIds.every(id => ids.has(id)));
+    assert.deepEqual(template.exerciseIds, template.exercises.map(e => e.exerciseId));
+  }
+  for (const template of ppl) {
     assert.deepEqual(template.exerciseIds.map(id => defaultTemplateSetCount(template.id, id)), [3, 3, 3, 2, 3]);
   }
+  assert.deepEqual(DEFAULT_PPL_TEMPLATES.slice(3).map(t => t.id), ['upper', 'lower']);
   assert.equal(defaultTemplateSetCount('custom', 'plank'), 3);
 });
 
@@ -368,4 +373,231 @@ test('saveMedSlot keeps separate medication slots at the same hour:minute indepe
 
   await store.deleteMedWidget();
   assert.equal(store.getSnapshot().medCard, undefined);
+});
+
+const prescription = (patch = {}) => ({
+  exerciseId: 'barbell-bench-press', targetSets: 3, targetReps: 5, targetWeightKg: 50,
+  restSec: 120, progressionStrategy: 'LINEAR', incrementStepKg: 2.5, ...patch,
+});
+
+test('prescribed volume uses explicit sets or default targets and handles legacy templates', async () => {
+  const { calculateExercisePrescribedVolumeKg, calculateTemplatePrescribedVolumeKg } =
+    await import(core + 'WorkoutLogic.ets');
+  const standard = prescription();
+  const custom = prescription({ prescribedSets: [
+    { setIndex: 0, weightKg: 50, reps: 8 }, { setIndex: 1, weightKg: 65, reps: 4 },
+    { setIndex: 2, weightKg: Infinity, reps: 4 }, { setIndex: 3, weightKg: -10, reps: 4 },
+  ] });
+  assert.equal(calculateExercisePrescribedVolumeKg(standard), 750);
+  assert.equal(calculateExercisePrescribedVolumeKg(custom), 660);
+  assert.equal(calculateExercisePrescribedVolumeKg(prescription({ targetSets: 0, targetReps: 0 })), 50);
+  assert.equal(calculateTemplatePrescribedVolumeKg({ exercises: [standard, custom] }), 1410);
+  assert.equal(calculateTemplatePrescribedVolumeKg({ exerciseIds: [standard.exerciseId] }), 0);
+});
+
+test('custom prescriptions use the first explicit set or fall back to the latest completed work', async () => {
+  const { computeNextPrescription } = await import(core + 'WorkoutLogic.ets');
+  const item = prescription({ progressionStrategy: 'CUSTOM', targetWeightKg: 0 });
+  const done = session('done', 'push', 2000, [set('1', 42.5, 9)]);
+  const ignored = session('ignored', 'push', 3000, [set('1', 100, 9, false)]);
+  assert.deepEqual(computeNextPrescription(item, []), {
+    suggestedWeightKg: 0, suggestedReps: 5, reason: '自由记录重量与次数', isDeload: false,
+  });
+  assert.deepEqual(computeNextPrescription(item, [done, ignored]), {
+    suggestedWeightKg: 42.5, suggestedReps: 9, reason: '沿用上次完成记录', isDeload: false,
+  });
+  assert.deepEqual(computeNextPrescription({ ...item, prescribedSets: [
+    { setIndex: 0, weightKg: 45, reps: 6 }, { setIndex: 1, weightKg: 50, reps: 5 },
+  ] }, [done]), { suggestedWeightKg: 45, suggestedReps: 6, reason: '按模板处方执行', isDeload: false });
+});
+
+test('linear progression increases after full success and deloads after two consecutive failures', async () => {
+  const { WorkoutLogic } = await import(core + 'WorkoutLogic.ets');
+  const olderFail = session('older fail', 'push', 1000, [set('1', 70, 4)]);
+  const success = session('success', 'push', 2000, [set('1', 71, 5), set('2', 70, 5), set('3', 70, 5)]);
+  const fail = session('fail', 'push', 3000, [set('1', 71, 5), set('2', 70, 4), set('3', 70, 5)]);
+  const gaps = [session('empty', 'push', 4000, [set('1', 200, 5, false)]), session('ongoing', 'push', undefined)];
+  const next = history => WorkoutLogic.computeNextPrescription(prescription(), [...gaps, ...history]);
+  assert.equal(next([]).suggestedWeightKg, 50);
+  assert.equal(next([olderFail, success]).suggestedWeightKg, 72.5);
+  assert.equal(next([fail, olderFail, success]).suggestedWeightKg, 71);
+  assert.deepEqual(next([olderFail, fail]), {
+    suggestedWeightKg: 65, suggestedReps: 5, reason: '连续2次未达标 · 建议减载 -10% 恢复', isDeload: true,
+  });
+});
+
+test('double progression adds reps until every set hits the upper end, then adds weight', async () => {
+  const { computeNextPrescription } = await import(core + 'WorkoutLogic.ets');
+  const item = prescription({ progressionStrategy: 'DOUBLE', targetReps: 8, repRangeMin: 8, repRangeMax: 12 });
+  const build = session('build', 'push', 1000, [set('1', 50, 9), set('2', 50, 8), set('3', 50, 8)]);
+  const partial = session('partial', 'push', 2000, [set('1', 50, 12), set('2', 50, 10), set('3', 50, 12)]);
+  const cap = session('cap', 'push', 3000, [set('1', 50, 12), set('2', 50, 12), set('3', 50, 12)]);
+  assert.equal(computeNextPrescription(item, [build]).suggestedReps, 10);
+  assert.equal(computeNextPrescription(item, [partial]).suggestedWeightKg, 50);
+  assert.deepEqual(computeNextPrescription(item, [cap]), {
+    suggestedWeightKg: 52.5, suggestedReps: 8, reason: '双重渐进 · 已达12次上限，加重 +2.5kg 回落8次', isDeload: false,
+  });
+});
+
+test('percentage progression rounds a percentage of the highest estimate in eight qualifying sessions', async () => {
+  const { computeNextPrescription } = await import(core + 'WorkoutLogic.ets');
+  const item = prescription({ progressionStrategy: 'PERCENT_1RM' });
+  const old = session('old', 'push', 1000, [set('1', 200, 6)]);
+  const recent = Array.from({ length: 8 }, (_, i) => session('recent' + i, 'push', 2000 + i, [set('1', 100 - i, 6)]));
+  assert.equal(computeNextPrescription(item, []).suggestedWeightKg, 50);
+  assert.deepEqual(computeNextPrescription(item, [old, ...recent]), {
+    suggestedWeightKg: 95, suggestedReps: 5, reason: '按 80% e1RM(120kg) 推荐', isDeload: false,
+  });
+  assert.equal(computeNextPrescription({ ...item, targetPercent1Rm: 0.75, incrementStepKg: 2 }, recent).suggestedWeightKg, 90);
+});
+
+test('the four plan bundles reference complete structured Android prescriptions', async () => {
+  const { BUILT_IN_PLAN_BUNDLES, BUILT_IN_EXERCISES } = await import(core + 'BuiltInWorkoutSeeds.ets');
+  const ids = new Set(BUILT_IN_EXERCISES.map(e => e.id));
+  assert.deepEqual(BUILT_IN_PLAN_BUNDLES.map(({ plan }) => plan.id), [
+    'plan_3x_fullbody', 'plan_4x_upper_lower', 'plan_1on1off_ul', 'plan_5x_ppl_ul',
+  ]);
+  assert.deepEqual(BUILT_IN_PLAN_BUNDLES.map(({ plan }) => plan.slots.map(slot => slot.shortLabel)), [
+    ['全A', '休', '全B', '休', '全C', '休', '休'], ['上A', '下A', '休', '上B', '下B', '休', '休'],
+    ['上A', '休', '下A', '休', '上B', '休', '下B', '休'], ['推', '拉', '腿', '休', '上', '下', '休'],
+  ]);
+  for (const { plan, templates } of BUILT_IN_PLAN_BUNDLES) {
+    assert.deepEqual(plan.slots.filter(slot => slot.templateId).map(slot => slot.templateId), templates.map(t => t.id));
+    for (const template of templates) {
+      assert.ok(template.exercises.length >= 5);
+      assert.ok(template.exerciseIds.every(id => ids.has(id)));
+      assert.deepEqual(template.exerciseIds, template.exercises.map(e => e.exerciseId));
+    }
+  }
+  const fullBody = BUILT_IN_PLAN_BUNDLES[0].templates[2];
+  assert.deepEqual(fullBody.exercises.map(e => [e.targetWeightKg, e.targetSets, e.targetReps, e.repRangeMax, e.incrementStepKg]),
+    [[5, 3, 8, undefined, 1], [10, 3, 6, undefined, 2.5], [15, 3, 8, 12, 2.5], [5, 2, 10, 14, 1], [10, 2, 10, 14, 2.5]]);
+});
+
+test('weekly scheduling shows Monday through Sunday and finds the next uncompleted workout', async () => {
+  const { WorkoutPlanLogic } = await import(core + 'WorkoutPlanLogic.ets');
+  const { BUILT_IN_PLAN_BUNDLES } = await import(core + 'BuiltInWorkoutSeeds.ets');
+  const plan = BUILT_IN_PLAN_BUNDLES[0].plan;
+  const result = WorkoutPlanLogic.resolveSchedule(plan, '2026-12-11', new Set(['2026-12-07', '2026-12-11', '2026-12-14']));
+  assert.deepEqual(result.weekDays.map(day => day.dayLabel), ['一', '二', '三', '四', '今', '六', '日']);
+  assert.deepEqual(result.weekDays.map(day => day.status), ['COMPLETED', 'REST', 'MISSED', 'REST', 'COMPLETED', 'REST', 'REST']);
+  assert.equal(result.todayDay.templateId, 'fb_c');
+  assert.equal(result.nextWorkoutTemplateId, 'fb_b');
+  assert.equal(result.nextWorkoutLabel, '全B');
+  assert.equal(WorkoutPlanLogic.resolveSchedule({ ...plan, slots: [] }, '2026-12-11', new Set()).nextWorkoutTemplateId, undefined);
+});
+
+test('weekly postponement keeps workout order across occupied days and week boundaries, and is reversible', async () => {
+  const { WorkoutPlanLogic } = await import(core + 'WorkoutPlanLogic.ets');
+  const { BUILT_IN_PLAN_BUNDLES } = await import(core + 'BuiltInWorkoutSeeds.ets');
+  const plan = BUILT_IN_PLAN_BUNDLES[3].plan;
+  const postpone = date => WorkoutPlanLogic.postponeDate(plan, date);
+  const moved = postpone('2026-12-07');
+  const result = WorkoutPlanLogic.resolveSchedule(moved, '2026-12-07', new Set(['2026-12-07']));
+  assert.equal(result.todayDay.status, 'TODAY_REST');
+  assert.equal(result.todayDay.shortLabel, '顺延');
+  assert.deepEqual(result.weekDays.slice(0, 4).map(day => day.templateId), [undefined, 'push', 'pull', 'legs']);
+  const queued = WorkoutPlanLogic.postponeDate(postpone('2026-12-12'), '2026-12-13');
+  const nextWeek = WorkoutPlanLogic.resolveSchedule(queued, '2026-12-14', new Set());
+  assert.equal(nextWeek.todayDay.templateId, 'ul_lower_a');
+  assert.equal(nextWeek.todayDay.status, 'TODAY_WORKOUT');
+  assert.equal(nextWeek.weekDays[1].templateId, 'push');
+  assert.deepEqual(WorkoutPlanLogic.postponeDate(moved, '2026-12-07'), moved);
+  assert.deepEqual(WorkoutPlanLogic.undoPostponeDate(moved, '2026-12-07'), plan);
+});
+
+test('rolling scheduling wraps before its anchor and moves the full cycle when postponed', async () => {
+  const { WorkoutPlanLogic } = await import(core + 'WorkoutPlanLogic.ets');
+  const { BUILT_IN_PLAN_BUNDLES } = await import(core + 'BuiltInWorkoutSeeds.ets');
+  const plan = { ...BUILT_IN_PLAN_BUNDLES[2].plan, startDateIso: '2026-12-09' };
+  const resolve = (current, day) => WorkoutPlanLogic.resolveSchedule(current, day, new Set());
+  assert.equal(resolve(plan, '2026-12-07').todayDay.templateId, 'ul_lower_b');
+  assert.equal(resolve(plan, '2026-12-09').todayDay.templateId, 'ul_upper_a');
+  assert.equal(resolve(plan, '2026-12-17').todayDay.templateId, 'ul_upper_a');
+  const moved = WorkoutPlanLogic.postponeDate(plan, '2026-12-09');
+  assert.equal(moved.startDateIso, '2026-12-10');
+  assert.equal(resolve(moved, '2026-12-09').todayDay.status, 'TODAY_REST');
+  assert.equal(resolve(moved, '2026-12-09').nextWorkoutTemplateId, 'ul_upper_a');
+  assert.equal(resolve(moved, '2026-12-10').todayDay.templateId, 'ul_upper_a');
+  assert.deepEqual(WorkoutPlanLogic.undoPostponeDate(moved, '2026-12-09'), plan);
+});
+
+test('plan serialization round-trips escaped text and rejects malformed dates and slots', async () => {
+  const { WorkoutPlanLogic } = await import(core + 'WorkoutPlanLogic.ets');
+  const plan = {
+    id: 'mine', name: '训练 | 一、二', cadenceBadge: '每周 +1', scienceSummary: '换行\n说明 ~',
+    scheduleMode: 'FIXED_WEEKLY', startDateIso: '', isCustom: true, postponedDatesIso: ['2028-02-29'],
+    slots: [{ dayKey: 1, templateId: '~', shortLabel: '推,拉' }, { dayKey: 2, shortLabel: '休' }],
+  };
+  const raw = WorkoutPlanLogic.serializePlan(plan);
+  assert.deepEqual(JSON.parse(JSON.stringify(WorkoutPlanLogic.parsePlan(raw))), plan);
+  assert.equal(WorkoutPlanLogic.parsePlan('v1|mine|A+B|badge|summary|FIXED_WEEKLY||true|1,~,rest').name, 'A B');
+  assert.equal(WorkoutPlanLogic.parsePlan('garbage'), undefined);
+  assert.equal(WorkoutPlanLogic.parsePlan(raw.replace('2028-02-29', '2027-02-29')), undefined);
+  assert.equal(WorkoutPlanLogic.parsePlan(raw.replace('|2,', '|1,')), undefined);
+  assert.equal(WorkoutPlanLogic.parsePlan(raw.replace('FIXED_WEEKLY', 'ROLLING_CYCLE')), undefined);
+});
+
+test('store keeps structured templates and reloads active, postponed, restored and cleared plans', async () => {
+  const storeUrl = '../entry/src/main/ets/data/LoopLogStore.ets';
+  const { sqlite } = await import(arkData);
+  const load = async key => {
+    const { LoopLogStore } = await import(storeUrl + '?' + key);
+    const store = LoopLogStore.getInstance();
+    await store.init({});
+    return store;
+  };
+  let store = await load('plan_start');
+  await store.saveTemplate({ id: 'upper', name: '旧上肢模板', splitShort: '上',
+    exerciseIds: ['barbell-bench-press', 'plank'] });
+  await store.importBuiltInTemplates();
+  const upper = store.getSnapshot().templates.find(t => t.id === 'upper');
+  assert.equal(upper.name, '旧上肢模板');
+  assert.deepEqual(upper.exerciseIds, ['barbell-bench-press', 'plank']);
+  assert.deepEqual(upper.exercises.map(item => [item.progressionStrategy, item.targetWeightKg]), [['LINEAR', 25], ['CUSTOM', 0]]);
+  assert.ok(store.getSnapshot().templates.find(t => t.id === 'lower').exercises.length);
+  await store.saveTemplate({ id: 'structured', name: ' Structured ', splitShort: '上', exerciseIds: [],
+    exercises: [prescription({ prescribedSets: [{ setIndex: 0, weightKg: 42.5, reps: 6, restSec: 75 }] })] });
+  await store.saveTemplate({ id: 'structured', name: 'Renamed', splitShort: '上', exerciseIds: ['barbell-bench-press'] });
+  assert.deepEqual(store.getSnapshot().templates.find(t => t.id === 'structured').exerciseIds, ['barbell-bench-press']);
+  await assert.rejects(store.activateBuiltInPlan('unknown'));
+  const today = store.getSnapshot().todayIso;
+  sqlite.exec("DELETE FROM looplog_records WHERE kind = 'exercise' AND id = 'hammer-curl'");
+  const active = await store.activateBuiltInPlan('plan_1on1off_ul');
+  assert.equal(active.startDateIso, today);
+  assert.equal(store.getSnapshot().activePlanSchedule.todayDay.templateId, 'ul_upper_a');
+  assert.ok(store.getSnapshot().templates.some(t => t.id === 'ul_lower_b'));
+  assert.ok(store.getSnapshot().exercises.some(e => e.id === 'hammer-curl'));
+
+  sqlite.exec("CREATE TEMP TRIGGER fail_plan_template BEFORE INSERT ON looplog_records WHEN NEW.id = 'fb_b' " +
+    "BEGIN SELECT RAISE(ABORT, 'plan template write failed'); END");
+  try {
+    await assert.rejects(store.activateBuiltInPlan('plan_3x_fullbody'), /plan template write failed/);
+    assert.equal(store.getSnapshot().activePlanSchedule.plan.id, active.id);
+    assert.equal(store.getSnapshot().templates.some(t => t.id === 'fb_a'), false);
+  } finally {
+    sqlite.exec('DROP TRIGGER fail_plan_template');
+  }
+
+  const [postponed, repeated] = await Promise.all([store.postponeTodaySchedule(), store.postponeTodaySchedule()]);
+  assert.deepEqual(repeated, postponed);
+  assert.deepEqual(postponed.postponedDatesIso, [today]);
+  await store.updateSettings({ guideSeen: true });
+  store = await load('plan_postponed');
+  assert.deepEqual(JSON.parse(JSON.stringify(postponed)), store.getSnapshot().activePlanSchedule.plan);
+  assert.equal(store.getSnapshot().activePlanSchedule.todayDay.status, 'TODAY_REST');
+  assert.deepEqual(await store.undoPostponeTodaySchedule(), active);
+  await store.finishWorkoutSession(session('plan-workout-today', 'ul_upper_a', Date.now()));
+  store = await load('plan_restored');
+  assert.equal(store.getSnapshot().activePlanSchedule.todayDay.status, 'COMPLETED');
+  assert.equal(store.getSnapshot().templates.find(t => t.id === 'structured').exercises[0].prescribedSets[0].restSec, 75);
+  await store.saveCustomPlan({ ...active, id: 'my-plan', isCustom: true });
+  store = await load('plan_custom');
+  assert.equal(store.getSnapshot().activePlanSchedule.plan.id, 'my-plan');
+  await store.clearActivePlan();
+  store = await load('plan_cleared');
+  assert.equal(store.getSnapshot().settings.activeWorkoutPlanRaw, undefined);
+  assert.equal(store.getSnapshot().activePlanSchedule, undefined);
+  assert.equal(await store.postponeTodaySchedule(), undefined);
+  assert.equal(await store.undoPostponeTodaySchedule(), undefined);
 });

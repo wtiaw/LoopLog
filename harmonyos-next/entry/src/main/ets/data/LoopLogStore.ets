@@ -3,11 +3,13 @@ import { preferences, relationalStore } from '@kit.ArkData';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BodyMetricCalculator } from '../core/BodyMetricCalculator';
-import { BUILT_IN_EXERCISES, DEFAULT_PPL_TEMPLATES } from '../core/BuiltInWorkoutSeeds';
+import { BUILT_IN_EXERCISES, BUILT_IN_PLAN_BUNDLES, DEFAULT_PPL_TEMPLATES } from '../core/BuiltInWorkoutSeeds';
 import { localDateIso } from '../core/TrackAggregator';
 import { WorkoutLogic } from '../core/WorkoutLogic';
-import type { AppSettingsModel, BodyMetricModel, CircumferenceModel, ExerciseModel, HabitItemModel, HabitPresetType,
-  LoopLogSnapshot, MedCardModel, MedItemInput, MedSlotModel, MuscleGroup, WaterCardModel, WaterLogModel,
+import { WorkoutPlanLogic } from '../core/WorkoutPlanLogic';
+import type { ActivePlanScheduleSnapshotModel, AppSettingsModel, BodyMetricModel, BuiltInPlanBundleModel,
+  CircumferenceModel, ExerciseModel, HabitItemModel, HabitPresetType, LoopLogSnapshot, MedCardModel, MedItemInput,
+  MedSlotModel, MuscleGroup, TemplateExerciseModel, WaterCardModel, WaterLogModel, WorkoutPlanModel,
   WorkoutSessionModel, WorkoutTemplateModel } from '../model/LoopLogModels';
 
 type Context = common.Context;
@@ -149,6 +151,7 @@ export class LoopLogStore {
     const sessions: WorkoutSessionModel[] = Array.from(this.records.sessions.values());
     sessions.sort((a: WorkoutSessionModel, b: WorkoutSessionModel): number =>
       (b.finishedAtMs ?? b.startedAtMs) - (a.finishedAtMs ?? a.startedAtMs));
+    const activePlanSchedule: ActivePlanScheduleSnapshotModel | undefined = this.resolveActivePlan(today, sessions);
     const bodyMetrics: BodyMetricModel[] = Array.from(this.records.bodyMetrics.values());
     bodyMetrics.sort((a: BodyMetricModel, b: BodyMetricModel): number => b.timestampMs - a.timestampMs);
     const snapshot: LoopLogSnapshot = {
@@ -162,6 +165,7 @@ export class LoopLogStore {
       sessions: sessions,
       bodyMetrics: bodyMetrics,
       circumference: this.records.circumference,
+      activePlanSchedule: activePlanSchedule,
     };
     // Detach the published snapshot from the persisted records and derived card state.
     return JSON.parse(JSON.stringify(snapshot)) as LoopLogSnapshot;
@@ -176,19 +180,7 @@ export class LoopLogStore {
 
   async updateSettings(patch: Partial<AppSettingsModel>): Promise<void> {
     await this.enqueue<void>(async (): Promise<void> => {
-      const prefs: preferences.Preferences | undefined = this.prefs;
-      if (prefs === undefined) {
-        throw new Error('LoopLogStore is not initialized');
-      }
-      const next: AppSettingsModel = mergeSettings(this.settings, patch);
-      await prefs.put(SETTINGS_KEY, JSON.stringify(next));
-      try {
-        await prefs.flush();
-      } catch (error) {
-        await prefs.put(SETTINGS_KEY, JSON.stringify(this.settings));
-        throw error instanceof Error ? error : new Error(String(error));
-      }
-      this.settings = next;
+      await this.persistSettings(mergeSettings(this.settings, patch));
       this.publish();
     });
   }
@@ -410,26 +402,88 @@ export class LoopLogStore {
   }
 
   async importDefaultPplTemplates(): Promise<void> {
+    await this.importTemplates(DEFAULT_PPL_TEMPLATES.slice(0, 3));
+  }
+
+  async importBuiltInTemplates(): Promise<void> {
+    await this.importTemplates(DEFAULT_PPL_TEMPLATES);
+  }
+
+  private async importTemplates(templates: WorkoutTemplateModel[]): Promise<void> {
     await this.mutate<void>((records: StoreRecords, changes: RecordChange[]): void => {
-      for (const template of DEFAULT_PPL_TEMPLATES) {
-        if (!records.templates.has(template.id)) {
-          records.templates.set(template.id, template);
-          putRecord(changes, 'template', template.id, template);
+      this.ensureBuiltInExercises(records, changes);
+      for (const seed of templates) {
+        const existing: WorkoutTemplateModel | undefined = records.templates.get(seed.id);
+        if (existing === undefined) {
+          this.putTemplate(records, changes, seed);
+        } else if (existing.exercises === undefined && seed.exercises !== undefined) {
+          // Upgrade legacy exercise IDs while retaining the user's name and exercise selection.
+          const exercises: TemplateExerciseModel[] = prescriptionsForIds(existing.exerciseIds, seed.exercises, records);
+          this.putTemplate(records, changes, existing, exercises);
         }
       }
     });
   }
 
   async saveTemplate(tpl: WorkoutTemplateModel): Promise<void> {
-    const template: WorkoutTemplateModel = {
-      id: tpl.id, name: tpl.name.trim(), splitShort: tpl.splitShort, exerciseIds: tpl.exerciseIds.slice(),
-    };
+    const template: WorkoutTemplateModel = JSON.parse(JSON.stringify(tpl)) as WorkoutTemplateModel;
+    template.name = template.name.trim();
     if (template.id.length === 0 || template.name.length === 0) {
       throw new Error('Workout template ID and name are required');
     }
     await this.mutate<void>((records: StoreRecords, changes: RecordChange[]): void => {
-      records.templates.set(template.id, template);
-      putRecord(changes, 'template', template.id, template);
+      const previous: TemplateExerciseModel[] | undefined = records.templates.get(template.id)?.exercises;
+      let exercises: TemplateExerciseModel[] | undefined = template.exercises;
+      if (exercises === undefined && previous !== undefined) {
+        // The existing template editor only sends IDs. Keep prescriptions for exercises it retains.
+        exercises = prescriptionsForIds(template.exerciseIds, previous, records);
+      }
+      this.putTemplate(records, changes, template, exercises);
+    });
+  }
+
+  async activateBuiltInPlan(planId: string): Promise<WorkoutPlanModel> {
+    const bundle: BuiltInPlanBundleModel | undefined = BUILT_IN_PLAN_BUNDLES.find(
+      (item: BuiltInPlanBundleModel): boolean => item.plan.id === planId);
+    if (bundle === undefined) {
+      throw new Error(`Unknown workout plan ${planId}`);
+    }
+    return this.mutate<WorkoutPlanModel>((records: StoreRecords, changes: RecordChange[], now: number): WorkoutPlanModel => {
+      this.ensureBuiltInExercises(records, changes);
+      for (const template of bundle.templates) {
+        this.putTemplate(records, changes, template);
+      }
+      const plan: WorkoutPlanModel = JSON.parse(JSON.stringify(bundle.plan)) as WorkoutPlanModel;
+      plan.startDateIso = localDateIso(now);
+      return plan;
+    }, async (plan: WorkoutPlanModel): Promise<void> => {
+      await this.persistActivePlan(WorkoutPlanLogic.serializePlan(plan));
+    });
+  }
+
+  async saveCustomPlan(plan: WorkoutPlanModel): Promise<void> {
+    const raw: string = WorkoutPlanLogic.serializePlan(plan);
+    if (WorkoutPlanLogic.parsePlan(raw) === undefined) {
+      throw new Error('Workout plan has invalid dates or schedule slots');
+    }
+    await this.enqueue<void>(async (): Promise<void> => {
+      await this.persistActivePlan(raw);
+      this.publish();
+    });
+  }
+
+  async postponeTodaySchedule(): Promise<WorkoutPlanModel | undefined> {
+    return this.changeTodaySchedule(WorkoutPlanLogic.postponeDate);
+  }
+
+  async undoPostponeTodaySchedule(): Promise<WorkoutPlanModel | undefined> {
+    return this.changeTodaySchedule(WorkoutPlanLogic.undoPostponeDate);
+  }
+
+  async clearActivePlan(): Promise<void> {
+    await this.enqueue<void>(async (): Promise<void> => {
+      await this.persistActivePlan(undefined);
+      this.publish();
     });
   }
 
@@ -536,13 +590,87 @@ export class LoopLogStore {
     return DEFAULT_SETTINGS;
   }
 
+  private async persistSettings(next: AppSettingsModel): Promise<void> {
+    const prefs: preferences.Preferences | undefined = this.prefs;
+    if (prefs === undefined) {
+      throw new Error('LoopLogStore is not initialized');
+    }
+    await prefs.put(SETTINGS_KEY, JSON.stringify(next));
+    try {
+      await prefs.flush();
+    } catch (error) {
+      await prefs.put(SETTINGS_KEY, JSON.stringify(this.settings));
+      throw error instanceof Error ? error : new Error(String(error));
+    }
+    this.settings = next;
+  }
+
+  private async persistActivePlan(raw: string | undefined): Promise<void> {
+    const next: AppSettingsModel = mergeSettings(this.settings, {});
+    next.activeWorkoutPlanRaw = raw;
+    await this.persistSettings(next);
+  }
+
+  private activePlan(): WorkoutPlanModel | undefined {
+    return WorkoutPlanLogic.parsePlan(this.settings.activeWorkoutPlanRaw ?? '');
+  }
+
+  private resolveActivePlan(today: string, sessions: WorkoutSessionModel[]): ActivePlanScheduleSnapshotModel | undefined {
+    const plan: WorkoutPlanModel | undefined = this.activePlan();
+    if (plan === undefined) {
+      return undefined;
+    }
+    const completedDates: Set<string> = new Set<string>();
+    for (const session of sessions) {
+      if (session.finishedAtMs !== undefined) {
+        completedDates.add(localDateIso(session.finishedAtMs));
+      }
+    }
+    return WorkoutPlanLogic.resolveSchedule(plan, today, completedDates);
+  }
+
+  private changeTodaySchedule(change: (plan: WorkoutPlanModel, dateIso: string) => WorkoutPlanModel):
+    Promise<WorkoutPlanModel | undefined> {
+    return this.enqueue<WorkoutPlanModel | undefined>(async (): Promise<WorkoutPlanModel | undefined> => {
+      const active: WorkoutPlanModel | undefined = this.activePlan();
+      if (active === undefined) {
+        return undefined;
+      }
+      const next: WorkoutPlanModel = change(active, localDateIso(Date.now()));
+      if (next !== active) {
+        await this.persistActivePlan(WorkoutPlanLogic.serializePlan(next));
+        this.publish();
+      }
+      return next;
+    });
+  }
+
+  private ensureBuiltInExercises(records: StoreRecords, changes: RecordChange[]): void {
+    for (const exercise of BUILT_IN_EXERCISES) {
+      if (!records.exercises.has(exercise.id)) {
+        records.exercises.set(exercise.id, exercise);
+        putRecord(changes, 'exercise', exercise.id, exercise);
+      }
+    }
+  }
+
+  private putTemplate(records: StoreRecords, changes: RecordChange[], template: WorkoutTemplateModel,
+    exercises: TemplateExerciseModel[] | undefined = template.exercises): void {
+    const stored: WorkoutTemplateModel = { id: template.id, name: template.name, splitShort: template.splitShort,
+      exerciseIds: exercises?.map((item: TemplateExerciseModel): string => item.exerciseId) ?? template.exerciseIds,
+      exercises: exercises };
+    records.templates.set(stored.id, stored);
+    putRecord(changes, 'template', stored.id, stored);
+  }
+
   private enqueue<T>(action: () => Promise<T>): Promise<T> {
     const result: Promise<T> = this.pending.then(action);
     this.pending = result.then((): void => {}, (): void => {});
     return result;
   }
 
-  private mutate<T>(action: (records: StoreRecords, changes: RecordChange[], now: number) => T): Promise<T> {
+  private mutate<T>(action: (records: StoreRecords, changes: RecordChange[], now: number) => T,
+    afterCommit?: (result: T) => Promise<void>): Promise<T> {
     return this.enqueue<T>(async (): Promise<T> => {
       const db: relationalStore.RdbStore | undefined = this.db;
       if (db === undefined) {
@@ -569,8 +697,14 @@ export class LoopLogStore {
         db.rollBack();
         throw error instanceof Error ? error : new Error(String(error));
       }
-      this.records = records;
-      this.publish();
+      try {
+        if (afterCommit !== undefined) {
+          await afterCommit(result);
+        }
+      } finally {
+        this.records = records;
+        this.publish();
+      }
       return result;
     });
   }
@@ -745,7 +879,20 @@ function mergeSettings(old: AppSettingsModel, patch: Partial<AppSettingsModel>):
     targetWeightKg: patch.targetWeightKg ?? old.targetWeightKg,
     onboardingCompleted: patch.onboardingCompleted ?? old.onboardingCompleted,
     guideSeen: patch.guideSeen ?? old.guideSeen,
+    activeWorkoutPlanRaw: patch.activeWorkoutPlanRaw ?? old.activeWorkoutPlanRaw,
   };
+}
+
+function prescriptionsForIds(ids: string[], source: TemplateExerciseModel[], records: StoreRecords): TemplateExerciseModel[] {
+  const remaining: TemplateExerciseModel[] = source.slice();
+  return ids.map((id: string): TemplateExerciseModel => {
+    const index: number = remaining.findIndex((item: TemplateExerciseModel): boolean => item.exerciseId === id);
+    if (index >= 0) {
+      return remaining.splice(index, 1)[0];
+    }
+    return { exerciseId: id, targetSets: 3, targetReps: 8, targetWeightKg: 0,
+      restSec: records.exercises.get(id)?.defaultRestSec ?? 90, progressionStrategy: 'CUSTOM', incrementStepKg: 2.5 };
+  });
 }
 
 function copyHabit(habit: HabitItemModel): HabitItemModel {

@@ -70,11 +70,87 @@ export interface ExerciseModel {
   isCustom: boolean;
 }
 
+export type ProgressionStrategy = 'CUSTOM' | 'LINEAR' | 'DOUBLE' | 'PERCENT_1RM';
+
+export interface PrescribedSetModel {
+  setIndex: number;
+  weightKg: number;
+  reps: number;
+  restSec?: number;
+}
+
+export interface TemplateExerciseModel {
+  exerciseId: string;
+  targetSets: number;
+  targetReps: number;
+  repRangeMin?: number;
+  repRangeMax?: number;
+  targetWeightKg: number;
+  restSec: number;
+  progressionStrategy: ProgressionStrategy;
+  incrementStepKg: number;
+  targetPercent1Rm?: number;
+  prescribedSets?: PrescribedSetModel[];
+}
+
+export interface ProgressionRecommendationModel {
+  suggestedWeightKg: number;
+  suggestedReps: number;
+  reason: string;
+  isDeload: boolean;
+}
+
 export interface WorkoutTemplateModel {
   id: string;
   name: string;
   splitShort: string;
   exerciseIds: string[];
+  exercises?: TemplateExerciseModel[];
+}
+
+export type PlanScheduleMode = 'FIXED_WEEKLY' | 'ROLLING_CYCLE';
+
+export interface WorkoutPlanSlotModel {
+  dayKey: number;
+  templateId?: string;
+  shortLabel: string;
+}
+
+export interface WorkoutPlanModel {
+  id: string;
+  name: string;
+  cadenceBadge: string;
+  scienceSummary: string;
+  scheduleMode: PlanScheduleMode;
+  startDateIso: string;
+  slots: WorkoutPlanSlotModel[];
+  isCustom: boolean;
+  postponedDatesIso: string[];
+}
+
+export type ScheduleDayStatus = 'COMPLETED' | 'TODAY_WORKOUT' | 'TODAY_REST' | 'UPCOMING_WORKOUT' | 'REST' | 'MISSED';
+
+export interface ResolvedScheduleDayModel {
+  dateIso: string;
+  dayLabel: string;
+  isToday: boolean;
+  isRestDay: boolean;
+  templateId?: string;
+  shortLabel: string;
+  status: ScheduleDayStatus;
+}
+
+export interface ActivePlanScheduleSnapshotModel {
+  plan: WorkoutPlanModel;
+  weekDays: ResolvedScheduleDayModel[];
+  todayDay: ResolvedScheduleDayModel;
+  nextWorkoutTemplateId?: string;
+  nextWorkoutLabel?: string;
+}
+
+export interface BuiltInPlanBundleModel {
+  plan: WorkoutPlanModel;
+  templates: WorkoutTemplateModel[];
 }
 
 export interface WorkoutSetModel {
@@ -127,6 +203,7 @@ export interface AppSettingsModel {
   targetWeightKg: number;
   onboardingCompleted: boolean;
   guideSeen: boolean;
+  activeWorkoutPlanRaw?: string;
 }
 
 export interface TrackDaySummaryModel {
@@ -150,4 +227,5 @@ export interface LoopLogSnapshot {
   sessions: WorkoutSessionModel[];
   bodyMetrics: BodyMetricModel[];
   circumference?: CircumferenceModel;
+  activePlanSchedule?: ActivePlanScheduleSnapshotModel;
 }
