@@ -12,8 +12,11 @@ import com.wtiaw.looplog.workoutcore.bridge.HabitWorkoutLinkRule
 import com.wtiaw.looplog.workoutcore.workout.BuiltInExerciseSeeds
 import com.wtiaw.looplog.workoutcore.workout.BuiltInTemplateSeeds
 import com.wtiaw.looplog.workoutcore.workout.Exercise
+import com.wtiaw.looplog.workoutcore.workout.ExerciseRecordType
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
 import com.wtiaw.looplog.workoutcore.workout.MuscleRecoveryStatus
+import com.wtiaw.looplog.workoutcore.workout.PrescribedSet
+import com.wtiaw.looplog.workoutcore.workout.ProgressionRecommendation
 import com.wtiaw.looplog.workoutcore.workout.TemplateExercise
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSession
@@ -45,6 +48,7 @@ data class WorkoutHubSnapshot(
     val weeklyTotalVolumeKg: Double,
     val muscleRecovery: Map<MuscleGroup, MuscleRecoveryStatus>,
     val activeSession: WorkoutSession?,
+    val templateRecommendations: Map<String, Map<String, ProgressionRecommendation>> = emptyMap(),
 )
 
 data class FinishSessionResult(
@@ -68,7 +72,7 @@ class WorkoutRepository internal constructor(
         dao.upsertExercises(BuiltInExerciseSeeds.exercises.map(Exercise::toEntity))
     }
 
-    /** Optional one-tap helper to import the built-in PPL starter templates when the user asks for them. */
+    /** Imports starter templates while preserving any previously imported or edited copies. */
     suspend fun importBuiltInTemplates(): Int = db.withTransaction {
         if (dao.countExercises() == 0) {
             dao.upsertExercises(BuiltInExerciseSeeds.exercises.map(Exercise::toEntity))
@@ -85,15 +89,23 @@ class WorkoutRepository internal constructor(
 
     fun observeWorkoutHubSnapshot(): Flow<WorkoutHubSnapshot> {
         val completed = dao.observeCompletedSessions().map { rows -> rows.map(SessionWithExercises::toDomain) }
-        val completedAndTime = combine(completed, minuteClock()) { sessions, now -> sessions to now }
+            .distinctUntilChanged()
+        val templates = dao.observeAllTemplates().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()
+        val plansAndHistory = combine(templates, completed) { plans, sessions ->
+            val recommendations = plans.associate { plan ->
+                plan.id to plan.exercises.associate { item ->
+                    item.exerciseId to WorkoutLogic.computeNextPrescription(item, sessions)
+                }
+            }
+            Triple(plans, sessions, recommendations)
+        }
         return combine(
             dao.observeAllExercises(),
-            dao.observeAllTemplates(),
-            completedAndTime,
+            plansAndHistory,
+            minuteClock(),
             dao.observeInProgressSession(),
             db.workoutLinks().observeAll(),
-        ) { exerciseRows, templateRows, (completed, now), active, links ->
-            val templates = templateRows.map { it.toDomain() }
+        ) { exerciseRows, (templates, completed, recommendations), now, active, links ->
             val templateIds = templates.map(WorkoutTemplate::id)
             val rotation = links.sortedBy { it.habitId }.firstNotNullOfOrNull { link ->
                 link.rotationTemplateIdsCsv.split(',').map(String::trim)
@@ -114,6 +126,7 @@ class WorkoutRepository internal constructor(
                 weeklyTotalVolumeKg = weekly.sumOf(::volume),
                 muscleRecovery = WorkoutLogic.estimateMuscleRecovery(completed, now),
                 activeSession = active?.toDomain(),
+                templateRecommendations = recommendations,
             )
         }.distinctUntilChanged()
     }
@@ -125,7 +138,8 @@ class WorkoutRepository internal constructor(
         dao.upsertSession(session.toEntity(0.0))
         val history = completedSessionDetails()
         for (item in template.exercises) {
-            insertSessionExercise(session.id, item.exerciseId, item.sortOrder, history, item.targetSets)
+            val recommendation = WorkoutLogic.computeNextPrescription(item, history)
+            insertSessionExercise(session.id, item.exerciseId, item.sortOrder, history, recommendation.sets)
         }
         session.id
     }
@@ -202,12 +216,16 @@ class WorkoutRepository internal constructor(
 
     suspend fun createTemplate(name: String, splitShort: String, exerciseIds: List<String>): String =
         db.withTransaction {
-            require(name.isNotBlank() && exerciseIds.isNotEmpty())
-            val exercises = exerciseIds.mapIndexed { index, id ->
-                val exercise = requireNotNull(dao.findExercise(id)) { "Unknown exercise $id" }
-                TemplateExercise(newId(), id, index, DEFAULT_SET_COUNT, exercise.defaultRestSec)
-            }
-            val template = WorkoutTemplate(newId(), name.trim(), splitShort.trim().ifEmpty { "全" }, exercises)
+            val exercises = exerciseIds.mapIndexed { index, id -> defaultTemplateExercise(id, index) }
+            createTemplateWithExercises(name, splitShort, exercises)
+        }
+
+    suspend fun createTemplateWithExercises(name: String, splitShort: String, exercises: List<TemplateExercise>): String =
+        db.withTransaction {
+            require(name.isNotBlank() && exercises.isNotEmpty())
+            val template = WorkoutTemplate(
+                newId(), name.trim(), splitShort.trim().ifEmpty { "全" }, exercises.map { it.copy(id = newId()) },
+            )
             saveTemplate(template)
             template.id
         }
@@ -218,25 +236,39 @@ class WorkoutRepository internal constructor(
         splitShort: String,
         exerciseIds: List<String>,
     ) = db.withTransaction {
-        require(name.isNotBlank() && exerciseIds.isNotEmpty())
-        val existing = requireNotNull(dao.findTemplate(templateId)) { "Unknown template $templateId" }
-        val exercises = exerciseIds.mapIndexed { index, id ->
-            val exercise = requireNotNull(dao.findExercise(id)) { "Unknown exercise $id" }
-            TemplateExercise(newId(), id, index, DEFAULT_SET_COUNT, exercise.defaultRestSec)
+        val existing = requireNotNull(dao.findTemplate(templateId)) { "Unknown template $templateId" }.toDomain()
+        val existingByExercise = existing.exercises.groupBy(TemplateExercise::exerciseId)
+            .mapValues { (_, rows) -> ArrayDeque(rows) }
+        val exercises = exerciseIds.mapIndexed { index, exerciseId ->
+            existingByExercise[exerciseId]?.removeFirstOrNull()?.copy(sortOrder = index)
+                ?: defaultTemplateExercise(exerciseId, index)
         }
-        val updated = WorkoutTemplate(
-            id = templateId,
-            name = name.trim(),
-            splitShort = splitShort.trim().ifEmpty { "全" },
-            exercises = exercises,
-            lastUsedAtEpochMs = existing.template.lastUsedAtMs,
-        )
-        saveTemplate(updated)
+        updateTemplateWithExercises(templateId, name, splitShort, exercises)
+    }
+
+    suspend fun updateTemplateWithExercises(
+        templateId: String,
+        name: String,
+        splitShort: String,
+        exercises: List<TemplateExercise>,
+    ) = db.withTransaction {
+        require(name.isNotBlank() && exercises.isNotEmpty())
+        val existing = requireNotNull(dao.findTemplate(templateId)) { "Unknown template $templateId" }.toDomain()
+        val existingIds = existing.exercises.mapTo(mutableSetOf(), TemplateExercise::id)
+        val updated = exercises.map { exercise ->
+            if (existingIds.remove(exercise.id)) exercise else exercise.copy(id = newId())
+        }
+        saveTemplate(existing.copy(name = name.trim(), splitShort = splitShort.trim().ifEmpty { "全" }, exercises = updated))
     }
 
     suspend fun deleteTemplate(templateId: String) = db.withTransaction {
         dao.deleteTemplateExercises(templateId)
         dao.deleteTemplateRow(templateId)
+    }
+
+    private suspend fun defaultTemplateExercise(exerciseId: String, sortOrder: Int): TemplateExercise {
+        val exercise = requireNotNull(dao.findExercise(exerciseId)) { "Unknown exercise $exerciseId" }
+        return TemplateExercise("", exercise.id, sortOrder, DEFAULT_SET_COUNT, exercise.defaultRestSec)
     }
 
     private suspend fun requireActiveSession(sessionId: String) {
@@ -268,17 +300,18 @@ class WorkoutRepository internal constructor(
         exerciseId: String,
         sortOrder: Int,
         history: List<WorkoutSession>,
-        targetSets: Int? = null,
+        prescribedSets: List<PrescribedSet>? = null,
     ) {
         val exercise = requireNotNull(dao.findExercise(exerciseId)) { "Unknown exercise $exerciseId" }
         val row = SessionExerciseEntity(newId(), sessionId, exerciseId, sortOrder, exercise.muscleGroup)
         dao.upsertSessionExercise(row)
         val previous = WorkoutLogic.prefillFromLastSession(exerciseId, history)
-        val setCount = targetSets ?: previous.size.takeIf { it > 0 } ?: DEFAULT_SET_COUNT
+        val setCount = prescribedSets?.size ?: previous.size.takeIf { it > 0 } ?: DEFAULT_SET_COUNT
         repeat(setCount) { index ->
             val prior = previous.getOrNull(index)
+            val planned = prescribedSets?.get(index)
             val set = WorkoutSet(
-                newId(), index, prior?.weightKg ?: 0.0, prior?.reps ?: 0,
+                newId(), index, planned?.weightKg ?: prior?.weightKg ?: 0.0, planned?.reps ?: prior?.reps ?: 0,
                 durationSec = prior?.durationSec, distanceMeters = prior?.distanceMeters,
             )
             dao.upsertSet(set.toEntity(row.id))
@@ -291,9 +324,23 @@ class WorkoutRepository internal constructor(
         val restByExercise = source?.exercises.orEmpty().associate { it.exerciseId to it.restSec }
         val exercises = session.exercises.mapIndexed { index, exercise ->
             val library = requireNotNull(dao.findExercise(exercise.exerciseId)) { "Unknown exercise ${exercise.exerciseId}" }
-            val targetSets = exercise.sets.count(WorkoutSet::completed).takeIf { it > 0 }
-                ?: exercise.sets.size.coerceAtLeast(1)
-            TemplateExercise(newId(), exercise.exerciseId, index, targetSets, restByExercise[exercise.exerciseId] ?: library.defaultRestSec)
+            val sets = exercise.sets.filter(WorkoutSet::completed).ifEmpty { exercise.sets }
+            val prescribed = when (library.recordType) {
+                ExerciseRecordType.WEIGHT_REPS, ExerciseRecordType.REPS_ONLY ->
+                    sets.map { PrescribedSet(it.weightKg, it.reps.takeIf { reps -> reps > 0 } ?: 8) }
+                ExerciseRecordType.DURATION, ExerciseRecordType.DISTANCE_DURATION -> emptyList()
+            }
+            val first = prescribed.firstOrNull()
+            TemplateExercise(
+                id = newId(),
+                exerciseId = exercise.exerciseId,
+                sortOrder = index,
+                targetSets = sets.size.coerceAtLeast(1),
+                restSec = restByExercise[exercise.exerciseId] ?: library.defaultRestSec,
+                targetWeightKg = first?.weightKg ?: 0.0,
+                targetReps = first?.reps ?: 8,
+                customSets = prescribed.takeIf { it.any { set -> set != first } }.orEmpty(),
+            )
         }
         val template = WorkoutTemplate(newId(), name, session.splitShort, exercises)
         saveTemplate(template)
@@ -301,6 +348,11 @@ class WorkoutRepository internal constructor(
     }
 
     private suspend fun saveTemplate(template: WorkoutTemplate) {
+        require(template.exercises.all { item ->
+            item.targetWeightKg.isFinite() && item.progressionStepKg.isFinite() &&
+                item.targetPercent1Rm?.isFinite() != false &&
+                item.customSets.all { it.weightKg.isFinite() && it.weightKg >= 0.0 && it.reps > 0 }
+        }) { "Template prescriptions require finite weights and positive per-set reps" }
         dao.upsertTemplate(template.toEntity())
         dao.replaceTemplateExercises(template.id, template.exercises.map { it.toEntity(template.id) })
     }

@@ -1,5 +1,6 @@
 package com.wtiaw.looplog.data.ext
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -9,6 +10,7 @@ import androidx.room.Relation
 import com.wtiaw.looplog.workoutcore.body.BodyMetricSource
 import com.wtiaw.looplog.workoutcore.workout.ExerciseRecordType
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
+import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSessionStatus
 
 @Entity(
@@ -70,6 +72,13 @@ data class TemplateExerciseEntity(
     val sortOrder: Int,
     val targetSets: Int,
     val restSec: Int,
+    @ColumnInfo(defaultValue = "0.0") val targetWeightKg: Double = 0.0,
+    @ColumnInfo(defaultValue = "8") val targetReps: Int = 8,
+    val targetRepMax: Int? = null,
+    @ColumnInfo(defaultValue = "'CUSTOM'") val progressionScheme: ProgressionScheme = ProgressionScheme.CUSTOM,
+    @ColumnInfo(defaultValue = "2.5") val progressionStepKg: Double = 2.5,
+    val targetPercent1Rm: Double? = null,
+    @ColumnInfo(defaultValue = "''") val customSetsCsv: String = "",
 )
 
 @Entity(tableName = "WORKOUT_SESSION", indices = [Index("templateId"), Index("finishedAtMs")])

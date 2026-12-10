@@ -26,7 +26,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SessionExerciseEntity::class,
         WorkoutSetEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class LoopLogExtDatabase : RoomDatabase() {
@@ -52,13 +52,25 @@ abstract class LoopLogExtDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `TEMPLATE_EXERCISE` ADD COLUMN `targetWeightKg` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `TEMPLATE_EXERCISE` ADD COLUMN `targetReps` INTEGER NOT NULL DEFAULT 8")
+                db.execSQL("ALTER TABLE `TEMPLATE_EXERCISE` ADD COLUMN `targetRepMax` INTEGER")
+                db.execSQL("ALTER TABLE `TEMPLATE_EXERCISE` ADD COLUMN `progressionScheme` TEXT NOT NULL DEFAULT 'CUSTOM'")
+                db.execSQL("ALTER TABLE `TEMPLATE_EXERCISE` ADD COLUMN `progressionStepKg` REAL NOT NULL DEFAULT 2.5")
+                db.execSQL("ALTER TABLE `TEMPLATE_EXERCISE` ADD COLUMN `targetPercent1Rm` REAL")
+                db.execSQL("ALTER TABLE `TEMPLATE_EXERCISE` ADD COLUMN `customSetsCsv` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): LoopLogExtDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 LoopLogExtDatabase::class.java,
                 "looplog_ext.db",
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
                 .also { instance = it }
         }

@@ -25,12 +25,35 @@ data class WorkoutTemplate(
     val lastUsedAtEpochMs: Long? = null,
 )
 
+enum class ProgressionScheme {
+    CUSTOM, LINEAR, DOUBLE, PERCENT_1RM,
+}
+
+data class PrescribedSet(
+    val weightKg: Double,
+    val reps: Int,
+)
+
+data class ProgressionRecommendation(
+    val sets: List<PrescribedSet>,
+    val reasonText: String,
+    val estimated1RmKg: Double? = null,
+    val isDeload: Boolean = false,
+)
+
 data class TemplateExercise(
     val id: String,
     val exerciseId: String,
     val sortOrder: Int,
     val targetSets: Int,
     val restSec: Int,
+    val targetWeightKg: Double = 0.0,
+    val targetReps: Int = 8,
+    val targetRepMax: Int? = null,
+    val progressionScheme: ProgressionScheme = ProgressionScheme.CUSTOM,
+    val progressionStepKg: Double = 2.5,
+    val targetPercent1Rm: Double? = null,
+    val customSets: List<PrescribedSet> = emptyList(),
 )
 
 enum class WorkoutSessionStatus {
