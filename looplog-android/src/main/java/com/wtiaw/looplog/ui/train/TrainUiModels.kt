@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.wtiaw.looplog.workoutcore.workout.BuiltInExerciseSeeds
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
 import com.wtiaw.looplog.workoutcore.workout.MuscleRecoveryStatus
+import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -16,6 +17,32 @@ data class MuscleRecoveryChipUi(
 )
 
 @Immutable
+data class PrescribedSetUi(
+    val weightKg: Double,
+    val reps: Int,
+)
+
+@Immutable
+data class TemplateExerciseUi(
+    val exerciseId: String,
+    val exerciseName: String,
+    val muscleLabel: String,
+    val targetSets: Int = 3,
+    val targetWeightKg: Double = 0.0,
+    val targetReps: Int = 8,
+    val targetRepMax: Int? = null,
+    val restSec: Int = 90,
+    val progressionScheme: ProgressionScheme = ProgressionScheme.CUSTOM,
+    val progressionStepKg: Double = 2.5,
+    val targetPercent1Rm: Double? = null,
+    val customSets: List<PrescribedSetUi> = emptyList(),
+    val prescribedVolumeKg: Double = 0.0,
+    val summaryText: String = "",
+    val recommendationHint: String? = null,
+    val id: String = "",
+)
+
+@Immutable
 data class TrainTemplateUi(
     val id: String,
     val name: String,
@@ -23,6 +50,10 @@ data class TrainTemplateUi(
     val exerciseSummary: String,
     val exerciseCount: Int,
     val exerciseIds: List<String> = emptyList(),
+    val exercises: List<TemplateExerciseUi> = emptyList(),
+    val prescribedVolumeKg: Double = 0.0,
+    val totalSets: Int = 0,
+    val progressionBadge: String? = null,
     val lastUsedText: String,
     val restText: String,
     val isRecommended: Boolean,
@@ -82,6 +113,10 @@ data class LiveExerciseUi(
     val muscleLabel: String,
     val restSec: Int,
     val sets: List<LiveSetUi>,
+    val completedVolumeKg: Double = 0.0,
+    val targetVolumeKg: Double = 0.0,
+    val progressionHint: String? = null,
+    val isDeload: Boolean = false,
 )
 
 @Immutable
@@ -99,6 +134,8 @@ data class LiveWorkoutUiState(
     val splitShort: String,
     val elapsedSec: Int,
     val exercises: List<LiveExerciseUi>,
+    val completedVolumeKg: Double = 0.0,
+    val targetVolumeKg: Double = 0.0,
     val restTimer: RestTimerUi = RestTimerUi(),
     val linkedHabitName: String? = null,
     val isFreeWorkout: Boolean = false,
@@ -109,8 +146,8 @@ data class TrainCallbacks(
     val onStartFreeWorkout: () -> Unit = {},
     val onResumeActiveWorkout: () -> Unit = {},
     val onStartTemplate: (templateId: String) -> Unit = {},
-    val onCreateTemplate: (name: String, splitShort: String, exerciseIds: List<String>) -> Unit = { _, _, _ -> },
-    val onUpdateTemplate: (templateId: String, name: String, splitShort: String, exerciseIds: List<String>) -> Unit = { _, _, _, _ -> },
+    val onCreateTemplate: (name: String, splitShort: String, exercises: List<TemplateExerciseUi>) -> Unit = { _, _, _ -> },
+    val onUpdateTemplate: (templateId: String, name: String, splitShort: String, exercises: List<TemplateExerciseUi>) -> Unit = { _, _, _, _ -> },
     val onDeleteTemplate: (templateId: String) -> Unit = {},
     val onImportStarterTemplates: () -> Unit = {},
     val onCreateCustomExercise: (name: String, muscleGroup: MuscleGroup, restSec: Int) -> Unit = { _, _, _ -> },
@@ -170,16 +207,30 @@ internal fun formatVolumeTons(tons: Double): String {
     return String.format(Locale.US, "%.1f", tons)
 }
 
-internal fun formatVolumeKg(kg: Double): String {
-    if (!kg.isFinite() || kg <= 0.0) return "0 kg"
+fun ProgressionScheme.toBadgeLabel(): String? = when (this) {
+    ProgressionScheme.CUSTOM -> null
+    ProgressionScheme.LINEAR -> "线性递增"
+    ProgressionScheme.DOUBLE -> "双重渐进"
+    ProgressionScheme.PERCENT_1RM -> "%1RM"
+}
+
+internal fun formatCompactKgValue(kg: Double): String {
+    if (!kg.isFinite() || kg <= 0.0) return ""
+    return String.format(Locale.US, "%.2f", kg).trimEnd('0').trimEnd('.')
+}
+
+internal fun formatVolumeNumber(kg: Double): String {
+    if (!kg.isFinite() || kg <= 0.0) return "0"
     val rounded = kg.roundToLong()
     val integerFormat = NumberFormat.getIntegerInstance(Locale.US)
     return if (kotlin.math.abs(kg - rounded) < 0.05) {
-        "${integerFormat.format(rounded)} kg"
+        integerFormat.format(rounded)
     } else {
-        String.format(Locale.US, "%,.1f kg", kg)
+        String.format(Locale.US, "%,.1f", kg)
     }
 }
+
+internal fun formatVolumeKg(kg: Double): String = "${formatVolumeNumber(kg)} kg"
 
 internal fun parsePrevWeightAndReps(prevText: String): Pair<String, String>? {
     val trimmed = prevText.trim()
@@ -187,3 +238,22 @@ internal fun parsePrevWeightAndReps(prevText: String): Pair<String, String>? {
     val match = Regex("""(\d+(?:\.\d+)?)\s*[×xX*]\s*(\d+)""").find(trimmed) ?: return null
     return match.groupValues[1] to match.groupValues[2]
 }
+
+internal fun sanitizeDecimalInput(raw: String): String {
+    val builder = StringBuilder()
+    var hasDot = false
+    for (ch in raw) {
+        if (ch.isDigit()) {
+            builder.append(ch)
+        } else if (ch == '.' && !hasDot) {
+            hasDot = true
+            if (builder.isEmpty()) builder.append('0')
+            builder.append('.')
+        }
+        if (builder.length >= 6) break
+    }
+    return builder.toString()
+}
+
+internal fun sanitizeIntegerInput(raw: String): String =
+    raw.filter { it.isDigit() }.take(4)

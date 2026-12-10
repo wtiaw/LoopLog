@@ -300,7 +300,7 @@ fun HabitEditorSheet(
         ?.takeIf { it.name.isNotBlank() }
         ?.let { MedItemInput(name = it.name.trim(), amount = it.amount.trim()) }
     val medPreviewSummary = singleMedItem?.let { item ->
-        if (item.amount.isNotBlank()) "${item.name} ${item.amount}" else item.name
+        if (item.amount.isNotBlank()) "${item.name} × ${item.amount}" else item.name
     }.orEmpty()
 
     val canSave = when (type) {
@@ -401,7 +401,7 @@ fun HabitEditorSheet(
                         hour = parsedMedHour,
                         minute = parsedMedMinute,
                         sceneTag = medSceneTag,
-                        itemsText = medPreviewSummary.ifBlank { "鱼油 2粒" },
+                        itemsText = medPreviewSummary.ifBlank { "鱼油 × 2粒" },
                     )
                     CreateHabitType.WORKOUT_LINK -> WorkoutLinkPreviewCard(
                         weeklyTarget = workoutWeeklyTarget,

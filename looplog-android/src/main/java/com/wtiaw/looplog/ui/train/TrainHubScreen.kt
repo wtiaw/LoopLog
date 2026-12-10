@@ -155,22 +155,33 @@ fun TrainHubScreen(
         if (state.templates.isEmpty()) {
             item(key = "train_templates_empty") {
                 LoopLogCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = "暂无训练模板",
-                            style = typography.body,
-                            color = colors.textSecondary,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "暂无训练模板",
+                                style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = "一键导入 5 套科学预设（推/拉/腿 · 5×5 · 上肢增肌）或自由创建",
+                                style = typography.caption,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             LoopLogPillButton(
-                                text = "导入推/拉/腿",
+                                text = "导入科学预设",
                                 onClick = callbacks.onImportStarterTemplates,
-                                style = LoopLogButtonStyle.MUTED,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                style = LoopLogButtonStyle.PRIMARY,
+                                accentColor = colors.workout,
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                             )
                             LoopLogPillButton(
                                 text = "+ 新建模板",
@@ -178,7 +189,8 @@ fun TrainHubScreen(
                                 style = LoopLogButtonStyle.SOFT_OUTLINED,
                                 accentColor = colors.workout,
                                 softAccentColor = colors.workoutSoft,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                             )
                         }
                     }
@@ -238,8 +250,8 @@ fun TrainHubScreen(
         CreateTemplateSheet(
             exercises = availableExercises,
             initialTemplate = tpl,
-            onCreateTemplate = { name, split, ids ->
-                callbacks.onUpdateTemplate(tpl.id, name, split, ids)
+            onCreateTemplate = { name, split, templateExercises ->
+                callbacks.onUpdateTemplate(tpl.id, name, split, templateExercises)
             },
             onDeleteTemplate = {
                 callbacks.onDeleteTemplate(tpl.id)
@@ -404,6 +416,7 @@ private fun WeeklyRecoveryCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TemplateCard(
     template: TrainTemplateUi,
@@ -417,7 +430,7 @@ private fun TemplateCard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         onClick = onManage,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -453,25 +466,36 @@ private fun TemplateCard(
                 )
             }
 
-            if (template.exerciseSummary.isNotBlank()) {
-                Text(
-                    text = template.exerciseSummary,
-                    style = typography.label.copy(fontWeight = FontWeight.Medium),
-                    color = colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Row(
+            // Badges + Metrics Row
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
+                if (template.isRecommended) {
+                    TemplateMetaBadge(
+                        text = "推荐",
+                        bgColor = colors.workoutSoft,
+                        textColor = colors.workout,
+                    )
+                }
+                if (!template.progressionBadge.isNullOrBlank()) {
+                    TemplateMetaBadge(
+                        text = template.progressionBadge,
+                        bgColor = colors.habitSoft,
+                        textColor = colors.habit,
+                    )
+                }
+                TemplateMetaBadge(
+                    text = "预计容量 ${formatVolumeKg(template.prescribedVolumeKg)}",
+                    bgColor = colors.surfaceMuted,
+                    textColor = colors.textPrimary,
+                )
                 Text(
-                    text = "${template.exerciseCount} 个动作",
-                    style = typography.caption,
-                    color = colors.textMuted,
+                    text = "${template.exerciseCount} 动作 · ${template.totalSets} 组",
+                    style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                    color = colors.textSecondary,
                 )
                 RestDurationBadge(
                     restText = template.restText.ifBlank { WorkoutLogic.formatRestDuration(90) },
@@ -486,7 +510,85 @@ private fun TemplateCard(
                     )
                 }
             }
+
+            // Prescribed Exercises Preview
+            if (template.exercises.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.canvas)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    template.exercises.take(3).forEach { ex ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = ex.exerciseName,
+                                style = typography.caption.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                            )
+                            Text(
+                                text = ex.summaryText,
+                                style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (template.exercises.size > 3) {
+                        Text(
+                            text = "还有 ${template.exercises.size - 3} 个动作…",
+                            style = typography.caption,
+                            color = colors.textMuted,
+                        )
+                    }
+                }
+            } else if (template.exerciseSummary.isNotBlank()) {
+                Text(
+                    text = template.exerciseSummary,
+                    style = typography.label.copy(fontWeight = FontWeight.Medium),
+                    color = colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun TemplateMetaBadge(
+    text: String,
+    bgColor: Color,
+    textColor: Color,
+) {
+    val typography = LoopLogTheme.typography
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bgColor)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            style = typography.caption.copy(
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = textColor,
+            maxLines = 1,
+        )
     }
 }
 
@@ -607,8 +709,36 @@ private fun sampleTrainHubUiState(activeTitle: String? = null) = TrainHubUiState
             id = "push",
             name = "推日 · 胸 / 肩 / 三头",
             splitShort = "推",
-            exerciseSummary = "杠铃卧推 · 上斜哑铃卧推 · 坐姿哑铃推肩 · 哑铃侧平举",
+            exerciseSummary = "平板杠铃卧推 · 上斜哑铃卧推 · 坐姿哑铃推肩",
             exerciseCount = 5,
+            exercises = listOf(
+                TemplateExerciseUi(
+                    exerciseId = "barbell-bench-press",
+                    exerciseName = "平板杠铃卧推",
+                    muscleLabel = "胸",
+                    targetSets = 5,
+                    targetWeightKg = 10.0,
+                    targetReps = 5,
+                    restSec = 50,
+                    prescribedVolumeKg = 250.0,
+                    summaryText = "10kg×5 · 5组 · 休50s",
+                ),
+                TemplateExerciseUi(
+                    exerciseId = "incline-dumbbell-press",
+                    exerciseName = "上斜哑铃卧推",
+                    muscleLabel = "胸",
+                    targetSets = 3,
+                    targetWeightKg = 10.0,
+                    targetReps = 8,
+                    targetRepMax = 12,
+                    restSec = 90,
+                    prescribedVolumeKg = 240.0,
+                    summaryText = "10kg×8–12 · 3组 · 休90s",
+                ),
+            ),
+            prescribedVolumeKg = 1250.0,
+            totalSets = 14,
+            progressionBadge = "线性递增",
             lastUsedText = "3 天前",
             restText = WorkoutLogic.formatRestDuration(90),
             isRecommended = true,
@@ -619,6 +749,9 @@ private fun sampleTrainHubUiState(activeTitle: String? = null) = TrainHubUiState
             splitShort = "拉",
             exerciseSummary = "高位下拉 · 杠铃俯身划船 · 坐姿绳索划船 · 哑铃弯举",
             exerciseCount = 5,
+            prescribedVolumeKg = 1680.0,
+            totalSets = 14,
+            progressionBadge = "双重渐进",
             lastUsedText = "2 天前",
             restText = WorkoutLogic.formatRestDuration(90),
             isRecommended = false,

@@ -28,9 +28,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -50,8 +53,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,11 +70,16 @@ import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.StopwatchIcon
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
+import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val TEMPLATE_SPLIT_OPTIONS = listOf("推", "拉", "腿", "上", "下", "全")
+private val TEMPLATE_SPLIT_OPTIONS = listOf("推", "拉", "腿", "上", "下", "全", "力")
 private val CUSTOM_REST_OPTIONS = listOf(60, 75, 90, 120, 150)
+private val PROGRESSION_STEPS_ALL = listOf(1.25, 2.5, 5.0)
+private val PROGRESSION_STEPS_PERCENT = listOf(1.25, 2.5)
+private val PERCENT_1RM_OPTIONS = listOf(0.70, 0.75, 0.80, 0.85)
 
 @Composable
 internal fun SplitTagBadge(
@@ -458,29 +469,170 @@ fun ExerciseLibrarySheet(
     }
 }
 
+private data class PrescribedSetDraft(
+    val weightText: String,
+    val repsText: String,
+)
+
+private data class TemplateExerciseDraft(
+    val key: String,
+    val id: String = "",
+    val exerciseId: String,
+    val exerciseName: String,
+    val muscleLabel: String,
+    val weightText: String,
+    val repsText: String,
+    val setsText: String,
+    val restSecText: String,
+    val progressionScheme: ProgressionScheme = ProgressionScheme.CUSTOM,
+    val progressionStepKg: Double = 2.5,
+    val repMaxText: String = "12",
+    val targetPercent1Rm: Double = 0.80,
+    val isCustomSetsExpanded: Boolean = false,
+    val customSets: List<PrescribedSetDraft> = emptyList(),
+)
+
+private fun TemplateExerciseDraft.effectiveSetCount(): Int =
+    if (customSets.isNotEmpty()) {
+        customSets.size
+    } else {
+        (setsText.toIntOrNull() ?: 0).coerceAtLeast(0)
+    }
+
+private fun TemplateExerciseDraft.prescribedVolumeKg(): Double {
+    if (customSets.isNotEmpty()) {
+        return customSets.sumOf { set ->
+            val w = set.weightText.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+            val r = set.repsText.toIntOrNull()?.takeIf { it > 0 } ?: 0
+            w * r
+        }
+    }
+    val w = weightText.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+    val r = repsText.toIntOrNull()?.takeIf { it > 0 } ?: 0
+    val s = setsText.toIntOrNull()?.takeIf { it > 0 } ?: 0
+    return w * r * s
+}
+
+private fun TemplateExerciseDraft.toTemplateExerciseUi(): TemplateExerciseUi {
+    val parsedWeight = weightText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    val parsedReps = (repsText.toIntOrNull() ?: 8).coerceAtLeast(1)
+    val parsedSets = (setsText.toIntOrNull() ?: 3).coerceAtLeast(1)
+    val parsedRest = (restSecText.toIntOrNull() ?: 90).coerceAtLeast(0)
+    val parsedCustomSets = customSets.map { set ->
+        PrescribedSetUi(
+            weightKg = set.weightText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0,
+            reps = (set.repsText.toIntOrNull() ?: 1).coerceAtLeast(1),
+        )
+    }
+    val effectiveSets = if (parsedCustomSets.isNotEmpty()) parsedCustomSets.size else parsedSets
+    val effectiveWeight = parsedCustomSets.firstOrNull()?.weightKg ?: parsedWeight
+    val effectiveReps = parsedCustomSets.firstOrNull()?.reps ?: parsedReps
+    val parsedRepMax = if (progressionScheme == ProgressionScheme.DOUBLE) {
+        (repMaxText.toIntOrNull() ?: (effectiveReps + 4)).coerceAtLeast(effectiveReps)
+    } else {
+        null
+    }
+    val parsedPercent = if (progressionScheme == ProgressionScheme.PERCENT_1RM) {
+        targetPercent1Rm.coerceIn(0.40, 1.0)
+    } else {
+        null
+    }
+    return TemplateExerciseUi(
+        id = id,
+        exerciseId = exerciseId,
+        exerciseName = exerciseName,
+        muscleLabel = muscleLabel,
+        targetSets = effectiveSets,
+        targetWeightKg = effectiveWeight,
+        targetReps = effectiveReps,
+        targetRepMax = parsedRepMax,
+        restSec = parsedRest,
+        progressionScheme = progressionScheme,
+        progressionStepKg = progressionStepKg,
+        targetPercent1Rm = parsedPercent,
+        customSets = parsedCustomSets,
+        prescribedVolumeKg = prescribedVolumeKg(),
+    )
+}
+
+private fun TemplateExerciseUi.toDraft(key: String): TemplateExerciseDraft =
+    TemplateExerciseDraft(
+        key = key,
+        id = id,
+        exerciseId = exerciseId,
+        exerciseName = exerciseName,
+        muscleLabel = muscleLabel,
+        weightText = formatCompactKgValue(targetWeightKg),
+        repsText = targetReps.coerceAtLeast(1).toString(),
+        setsText = targetSets.coerceAtLeast(1).toString(),
+        restSecText = restSec.coerceAtLeast(0).toString(),
+        progressionScheme = progressionScheme,
+        progressionStepKg = progressionStepKg,
+        repMaxText = (targetRepMax ?: (targetReps + 4)).toString(),
+        targetPercent1Rm = targetPercent1Rm ?: 0.80,
+        isCustomSetsExpanded = false,
+        customSets = customSets.map {
+            PrescribedSetDraft(
+                weightText = formatCompactKgValue(it.weightKg),
+                repsText = it.reps.coerceAtLeast(1).toString(),
+            )
+        },
+    )
+
 /**
- * Bottom sheet for creating a workout template from the exercise library.
+ * Unified bottom sheet for creating or editing a workout template with per-exercise
+ * prescriptions, progressive overload strategies, optional per-set pyramid/drop-set editing,
+ * and live volume math.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateTemplateSheet(
     exercises: List<ExerciseItemUi>,
     initialTemplate: TrainTemplateUi? = null,
-    onCreateTemplate: (name: String, splitShort: String, exerciseIds: List<String>) -> Unit,
+    onCreateTemplate: (name: String, splitShort: String, exercises: List<TemplateExerciseUi>) -> Unit,
     onDeleteTemplate: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val exerciseById = remember(exercises) { exercises.associateBy(ExerciseItemUi::id) }
 
     var templateName by remember(initialTemplate) { mutableStateOf(initialTemplate?.name ?: "") }
     var splitShort by remember(initialTemplate) { mutableStateOf(initialTemplate?.splitShort ?: "推") }
     var filterGroup by remember { mutableStateOf<MuscleGroup?>(null) }
-    val selectedIds = remember(initialTemplate) {
-        mutableStateListOf<String>().apply {
-            if (initialTemplate != null) addAll(initialTemplate.exerciseIds)
+    var nextKeyId by remember(initialTemplate) { mutableIntStateOf(0) }
+    val selectedDrafts = remember(initialTemplate) {
+        mutableStateListOf<TemplateExerciseDraft>().apply {
+            if (initialTemplate != null) {
+                if (initialTemplate.exercises.isNotEmpty()) {
+                    initialTemplate.exercises.forEachIndexed { idx, ex ->
+                        add(ex.toDraft(key = "init_${idx}_${ex.exerciseId}"))
+                    }
+                    nextKeyId = initialTemplate.exercises.size
+                } else {
+                    initialTemplate.exerciseIds.forEachIndexed { idx, exId ->
+                        val def = exerciseById[exId]
+                        add(
+                            TemplateExerciseDraft(
+                                key = "init_${idx}_$exId",
+                                exerciseId = exId,
+                                exerciseName = def?.name ?: exId,
+                                muscleLabel = def?.muscleLabel ?: "胸",
+                                weightText = "",
+                                repsText = "8",
+                                setsText = "3",
+                                restSecText = (def?.restSec ?: 90).toString(),
+                            ),
+                        )
+                    }
+                    nextKeyId = initialTemplate.exerciseIds.size
+                }
+            }
         }
+    }
+    var isPickerExpanded by remember(initialTemplate) {
+        mutableStateOf(initialTemplate == null && selectedDrafts.isEmpty())
     }
     var confirmDelete by remember(initialTemplate) { mutableStateOf(false) }
 
@@ -491,6 +643,9 @@ fun CreateTemplateSheet(
             exercises.filter { it.muscleGroup == filterGroup }
         }
     }
+
+    val totalVolumeKg = selectedDrafts.sumOf { it.prescribedVolumeKg() }
+    val totalSets = selectedDrafts.sumOf { it.effectiveSetCount() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -505,6 +660,7 @@ fun CreateTemplateSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Sheet header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -514,6 +670,11 @@ fun CreateTemplateSheet(
                     text = if (initialTemplate != null) "编辑 · ${initialTemplate.name}" else "新建训练模板",
                     style = typography.titleSm,
                     color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                 )
                 LoopLogPillButton(
                     text = "取消",
@@ -523,131 +684,263 @@ fun CreateTemplateSheet(
                 )
             }
 
-            TrainOutlinedTextField(
-                value = templateName,
-                onValueChange = { templateName = it },
-                placeholder = "模板名称（如 推日 · 胸 / 肩 / 三头）",
-            )
-
+            // Live summary pill strip
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.workoutSoft)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "分化",
-                    style = typography.label,
-                    color = colors.textSecondary,
+                    text = "预计总容量 ${formatVolumeKg(totalVolumeKg)}",
+                    style = typography.numericBody,
+                    color = colors.workout,
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TEMPLATE_SPLIT_OPTIONS.forEach { option ->
-                        FilterChoiceChip(
-                            label = option,
-                            selected = splitShort == option,
-                            onClick = { splitShort = option },
-                            selectedColor = colors.workout,
-                            selectedTextColor = colors.onAccent,
-                        )
-                    }
+                    Text(
+                        text = "${selectedDrafts.size} 动作",
+                        style = typography.label.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = "·",
+                        style = typography.label,
+                        color = colors.textMuted,
+                    )
+                    Text(
+                        text = "$totalSets 组",
+                        style = typography.label.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textPrimary,
+                    )
                 }
             }
 
-            MuscleGroupFilterBar(
-                selectedGroup = filterGroup,
-                onSelectGroup = { filterGroup = it },
-                includeAll = true,
-            )
-
+            // Scrollable prescription editor + collapsible exercise picker
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(
-                    items = filteredExercises,
-                    key = { it.id },
-                ) { exercise ->
-                    val selectedIndex = selectedIds.indexOf(exercise.id)
-                    val isSelected = selectedIndex >= 0
+                item(key = "tpl_name_field") {
+                    TrainOutlinedTextField(
+                        value = templateName,
+                        onValueChange = { templateName = it },
+                        placeholder = "模板名称（如 推日 · 胸 / 肩 / 三头）",
+                    )
+                }
+
+                item(key = "tpl_split_row") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "分化",
+                            style = typography.label,
+                            color = colors.textSecondary,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            TEMPLATE_SPLIT_OPTIONS.forEach { option ->
+                                FilterChoiceChip(
+                                    label = option,
+                                    selected = splitShort == option,
+                                    onClick = { splitShort = option },
+                                    selectedColor = colors.workout,
+                                    selectedTextColor = colors.onAccent,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (selectedDrafts.isEmpty()) {
+                    item(key = "tpl_empty_prescriptions") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colors.canvas)
+                                .border(1.dp, colors.borderSubtle, RoundedCornerShape(16.dp))
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                        ) {
+                            Text(
+                                text = "请从下方选择动作，即可设定重量、次数、组数、休息时间及渐进超负荷策略。",
+                                style = typography.label.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = selectedDrafts,
+                        key = { _, draft -> draft.key },
+                    ) { index, draft ->
+                        TemplateExercisePrescriptionCard(
+                            index = index,
+                            draft = draft,
+                            onUpdate = { updated ->
+                                selectedDrafts[index] = updated
+                            },
+                            onRemove = {
+                                selectedDrafts.removeAt(index)
+                            },
+                        )
+                    }
+                }
+
+                // Collapsible Add Exercise Picker header
+                item(key = "tpl_add_exercise_toggle") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) colors.workoutSoft else colors.canvas)
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) colors.workout else colors.borderSubtle,
-                                shape = RoundedCornerShape(14.dp),
-                            )
-                            .clickable(role = Role.Checkbox) {
-                                if (isSelected) {
-                                    selectedIds.remove(exercise.id)
-                                } else {
-                                    selectedIds.add(exercise.id)
-                                }
+                            .background(if (isPickerExpanded) colors.workoutSoft else colors.surfaceMuted)
+                            .clickable(role = Role.Button) {
+                                isPickerExpanded = !isPickerExpanded
                             }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) colors.workout else colors.surfaceMuted),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (isSelected) {
-                                    Text(
-                                        text = "${selectedIndex + 1}",
-                                        style = typography.caption.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.onAccent,
-                                    )
-                                }
-                            }
-                            Text(
-                                text = exercise.name,
-                                style = typography.body.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        RestDurationBadge(
-                            restText = WorkoutLogic.formatRestDuration(exercise.restSec),
+                        Text(
+                            text = if (isPickerExpanded) "+ 添加动作 ▾" else "+ 添加动作 ▸",
+                            style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                            color = colors.workout,
                         )
+                        Text(
+                            text = "动作库 ${exercises.size} 项",
+                            style = typography.caption,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+
+                if (isPickerExpanded) {
+                    item(key = "tpl_picker_filter") {
+                        MuscleGroupFilterBar(
+                            selectedGroup = filterGroup,
+                            onSelectGroup = { filterGroup = it },
+                            includeAll = true,
+                        )
+                    }
+
+                    items(
+                        items = filteredExercises,
+                        key = { "picker_${it.id}" },
+                    ) { exercise ->
+                        val selectedCount = selectedDrafts.count { it.exerciseId == exercise.id }
+                        val isSelected = selectedCount > 0
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isSelected) colors.workoutSoft else colors.canvas)
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) colors.workout else colors.borderSubtle,
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable(role = Role.Button) {
+                                    if (isSelected) {
+                                        selectedDrafts.removeAll { it.exerciseId == exercise.id }
+                                    } else {
+                                        val key = "ex_${nextKeyId++}_${exercise.id}"
+                                        selectedDrafts.add(
+                                            TemplateExerciseDraft(
+                                                key = key,
+                                                exerciseId = exercise.id,
+                                                exerciseName = exercise.name,
+                                                muscleLabel = exercise.muscleLabel,
+                                                weightText = "",
+                                                repsText = "8",
+                                                setsText = "3",
+                                                restSecText = exercise.restSec.toString(),
+                                            ),
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = exercise.name,
+                                    style = typography.body.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Text(
+                                    text = exercise.muscleLabel,
+                                    style = typography.caption,
+                                    color = colors.workout,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(colors.workoutSoft)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                RestDurationBadge(
+                                    restText = WorkoutLogic.formatRestDuration(exercise.restSec),
+                                )
+                                Text(
+                                    text = if (isSelected) "已选 ✓" else "+ 添加",
+                                    style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = if (isSelected) colors.workout else colors.textSecondary,
+                                )
+                            }
+                        }
                     }
                 }
             }
 
+            // Save button
             LoopLogPillButton(
                 text = if (initialTemplate != null) {
-                    "保存修改 (${selectedIds.size} 个动作)"
+                    "保存修改 (${selectedDrafts.size} 个动作)"
                 } else {
-                    "保存模板 (${selectedIds.size} 个动作)"
+                    "保存模板 (${selectedDrafts.size} 个动作)"
                 },
                 onClick = {
                     val trimmed = templateName.trim()
-                    if (trimmed.isNotEmpty() && selectedIds.isNotEmpty()) {
-                        onCreateTemplate(trimmed, splitShort, selectedIds.toList())
+                    if (trimmed.isNotEmpty() && selectedDrafts.isNotEmpty()) {
+                        onCreateTemplate(
+                            trimmed,
+                            splitShort,
+                            selectedDrafts.map { it.toTemplateExerciseUi() },
+                        )
                         onDismiss()
                     }
                 },
-                enabled = templateName.isNotBlank() && selectedIds.isNotEmpty(),
+                enabled = templateName.isNotBlank() && selectedDrafts.isNotEmpty(),
                 style = LoopLogButtonStyle.PRIMARY,
                 accentColor = colors.workout,
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(vertical = 12.dp),
             )
+
+            // 2-tap confirm delete when editing existing template
             if (initialTemplate != null && onDeleteTemplate != null) {
                 Box(
                     modifier = Modifier
@@ -676,6 +969,601 @@ fun CreateTemplateSheet(
         }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TemplateExercisePrescriptionCard(
+    index: Int,
+    draft: TemplateExerciseDraft,
+    onUpdate: (TemplateExerciseDraft) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val volumeKg = draft.prescribedVolumeKg()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.canvas)
+            .border(1.dp, colors.borderSubtle, RoundedCornerShape(18.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        // Row 1: order badge + exercise name + single-exercise volume pill + remove (×)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(colors.workout),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = colors.onAccent,
+                    )
+                }
+                Text(
+                    text = draft.exerciseName,
+                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (volumeKg > 0.0) colors.workoutSoft else colors.surfaceMuted)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = formatVolumeKg(volumeKg),
+                        style = typography.caption.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = if (volumeKg > 0.0) colors.workout else colors.textMuted,
+                        maxLines = 1,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceMuted)
+                        .clickable(role = Role.Button, onClick = onRemove),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "×",
+                        style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+        }
+
+        // Row 2: Default unified prescription (重量 kg × 次数 × 组数 · 休秒数)
+        if (draft.customSets.isEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                TemplatePrescriptionField(
+                    label = "重量(kg)",
+                    value = draft.weightText,
+                    placeholder = "0",
+                    keyboardType = KeyboardType.Decimal,
+                    onValueChange = { raw ->
+                        onUpdate(draft.copy(weightText = sanitizeDecimalInput(raw)))
+                    },
+                    modifier = Modifier.weight(1.1f),
+                )
+                TemplatePrescriptionField(
+                    label = "次数",
+                    value = draft.repsText,
+                    placeholder = "8",
+                    keyboardType = KeyboardType.Number,
+                    onValueChange = { raw ->
+                        onUpdate(draft.copy(repsText = sanitizeIntegerInput(raw)))
+                    },
+                    modifier = Modifier.weight(0.9f),
+                )
+                TemplatePrescriptionField(
+                    label = "组数",
+                    value = draft.setsText,
+                    placeholder = "3",
+                    keyboardType = KeyboardType.Number,
+                    onValueChange = { raw ->
+                        onUpdate(draft.copy(setsText = sanitizeIntegerInput(raw)))
+                    },
+                    modifier = Modifier.weight(0.9f),
+                )
+                TemplatePrescriptionField(
+                    label = "休(秒)",
+                    value = draft.restSecText,
+                    placeholder = "90",
+                    keyboardType = KeyboardType.Number,
+                    onValueChange = { raw ->
+                        onUpdate(draft.copy(restSecText = sanitizeIntegerInput(raw)))
+                    },
+                    modifier = Modifier.weight(0.95f),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.habitSoft)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "已启用每组自定义 · ${draft.customSets.size} 组",
+                        style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.habit,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "休(秒)",
+                        style = typography.caption,
+                        color = colors.textSecondary,
+                    )
+                    TemplateCompactNumericInput(
+                        value = draft.restSecText,
+                        placeholder = "90",
+                        keyboardType = KeyboardType.Number,
+                        onValueChange = { raw ->
+                            onUpdate(draft.copy(restSecText = sanitizeIntegerInput(raw)))
+                        },
+                        modifier = Modifier.width(64.dp),
+                    )
+                }
+            }
+        }
+
+        // Row 3: 4-strategy Progressive Overload picker
+        ProgressionStrategySection(
+            draft = draft,
+            onUpdate = onUpdate,
+        )
+
+        // Row 4: Expandable 「自定义每组」 editor
+        CustomSetsEditorSection(
+            draft = draft,
+            onUpdate = onUpdate,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProgressionStrategySection(
+    draft: TemplateExerciseDraft,
+    onUpdate: (TemplateExerciseDraft) -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val schemes = listOf(
+        ProgressionScheme.CUSTOM to "自定义",
+        ProgressionScheme.LINEAR to "线性递增",
+        ProgressionScheme.DOUBLE to "双重渐进",
+        ProgressionScheme.PERCENT_1RM to "%1RM",
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            schemes.forEach { (scheme, label) ->
+                FilterChoiceChip(
+                    label = label,
+                    selected = draft.progressionScheme == scheme,
+                    onClick = {
+                        val safeStep = if (scheme == ProgressionScheme.PERCENT_1RM &&
+                            draft.progressionStepKg !in PROGRESSION_STEPS_PERCENT
+                        ) {
+                            2.5
+                        } else {
+                            draft.progressionStepKg
+                        }
+                        onUpdate(
+                            draft.copy(
+                                progressionScheme = scheme,
+                                progressionStepKg = safeStep,
+                            ),
+                        )
+                    },
+                    selectedColor = colors.workout,
+                    selectedTextColor = colors.onAccent,
+                )
+            }
+        }
+
+        when (draft.progressionScheme) {
+            ProgressionScheme.CUSTOM -> Unit
+
+            ProgressionScheme.LINEAR -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "递增步长",
+                        style = typography.caption,
+                        color = colors.textSecondary,
+                    )
+                    PROGRESSION_STEPS_ALL.forEach { step ->
+                        FilterChoiceChip(
+                            label = "+${formatStepKgLabel(step)}kg",
+                            selected = abs(draft.progressionStepKg - step) < 0.01,
+                            onClick = { onUpdate(draft.copy(progressionStepKg = step)) },
+                            selectedColor = colors.habit,
+                            selectedTextColor = colors.onAccent,
+                        )
+                    }
+                }
+            }
+
+            ProgressionScheme.DOUBLE -> {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "上限次数",
+                            style = typography.caption,
+                            color = colors.textSecondary,
+                        )
+                        TemplateCompactNumericInput(
+                            value = draft.repMaxText,
+                            placeholder = "12",
+                            keyboardType = KeyboardType.Number,
+                            onValueChange = { raw ->
+                                onUpdate(draft.copy(repMaxText = sanitizeIntegerInput(raw)))
+                            },
+                            modifier = Modifier.width(50.dp),
+                        )
+                    }
+                    PROGRESSION_STEPS_ALL.forEach { step ->
+                        FilterChoiceChip(
+                            label = "+${formatStepKgLabel(step)}kg",
+                            selected = abs(draft.progressionStepKg - step) < 0.01,
+                            onClick = { onUpdate(draft.copy(progressionStepKg = step)) },
+                            selectedColor = colors.habit,
+                            selectedTextColor = colors.onAccent,
+                        )
+                    }
+                }
+            }
+
+            ProgressionScheme.PERCENT_1RM -> {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PERCENT_1RM_OPTIONS.forEach { pct ->
+                        FilterChoiceChip(
+                            label = "${(pct * 100).roundToInt()}%",
+                            selected = abs(draft.targetPercent1Rm - pct) < 0.01,
+                            onClick = { onUpdate(draft.copy(targetPercent1Rm = pct)) },
+                            selectedColor = colors.workout,
+                            selectedTextColor = colors.onAccent,
+                        )
+                    }
+                    PROGRESSION_STEPS_PERCENT.forEach { step ->
+                        FilterChoiceChip(
+                            label = "${formatStepKgLabel(step)}kg",
+                            selected = abs(draft.progressionStepKg - step) < 0.01,
+                            onClick = { onUpdate(draft.copy(progressionStepKg = step)) },
+                            selectedColor = colors.habit,
+                            selectedTextColor = colors.onAccent,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomSetsEditorSection(
+    draft: TemplateExerciseDraft,
+    onUpdate: (TemplateExerciseDraft) -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val toggleText = when {
+                draft.isCustomSetsExpanded -> "收起每组 ▾"
+                draft.customSets.isNotEmpty() -> "自定义每组 (${draft.customSets.size}组) ▸"
+                else -> "自定义每组 ▸"
+            }
+            Text(
+                text = toggleText,
+                style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.workout,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button) {
+                        if (draft.isCustomSetsExpanded) {
+                            onUpdate(draft.copy(isCustomSetsExpanded = false))
+                        } else {
+                            val seeded = if (draft.customSets.isNotEmpty()) {
+                                draft.customSets
+                            } else {
+                                val count = (draft.setsText.toIntOrNull() ?: 3).coerceIn(1, 20)
+                                val seedReps = (draft.repsText.toIntOrNull() ?: 8).coerceAtLeast(1).toString()
+                                List(count) {
+                                    PrescribedSetDraft(
+                                        weightText = draft.weightText,
+                                        repsText = seedReps,
+                                    )
+                                }
+                            }
+                            onUpdate(draft.copy(isCustomSetsExpanded = true, customSets = seeded))
+                        }
+                    }
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            )
+
+            if (draft.customSets.isNotEmpty()) {
+                Text(
+                    text = "恢复统一处方",
+                    style = typography.caption.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textSecondary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) {
+                            val firstSet = draft.customSets.firstOrNull()
+                            onUpdate(
+                                draft.copy(
+                                    isCustomSetsExpanded = false,
+                                    customSets = emptyList(),
+                                    setsText = draft.customSets.size.coerceAtLeast(1).toString(),
+                                    weightText = firstSet?.weightText ?: draft.weightText,
+                                    repsText = firstSet?.repsText ?: draft.repsText,
+                                ),
+                            )
+                        }
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = draft.isCustomSetsExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.borderSubtle, RoundedCornerShape(12.dp))
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                draft.customSets.forEachIndexed { setIndex, setDraft ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "第${setIndex + 1}组",
+                            style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                            color = colors.textSecondary,
+                            modifier = Modifier.width(40.dp),
+                        )
+                        TemplateCompactNumericInput(
+                            value = setDraft.weightText,
+                            placeholder = "kg",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = { raw ->
+                                val next = draft.customSets.toMutableList()
+                                next[setIndex] = setDraft.copy(weightText = sanitizeDecimalInput(raw))
+                                onUpdate(draft.copy(customSets = next))
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "×",
+                            style = typography.label,
+                            color = colors.textMuted,
+                        )
+                        TemplateCompactNumericInput(
+                            value = setDraft.repsText,
+                            placeholder = "次",
+                            keyboardType = KeyboardType.Number,
+                            onValueChange = { raw ->
+                                val next = draft.customSets.toMutableList()
+                                next[setIndex] = setDraft.copy(repsText = sanitizeIntegerInput(raw))
+                                onUpdate(draft.copy(customSets = next))
+                            },
+                            modifier = Modifier.weight(0.85f),
+                        )
+                        if (draft.customSets.size > 1) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.surfaceMuted)
+                                    .clickable(role = Role.Button) {
+                                        val next = draft.customSets.toMutableList().apply { removeAt(setIndex) }
+                                        onUpdate(draft.copy(customSets = next))
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "×",
+                                    style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = colors.textSecondary,
+                                )
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.width(24.dp))
+                        }
+                    }
+                }
+
+                LoopLogPillButton(
+                    text = "+ 加一组",
+                    onClick = {
+                        val last = draft.customSets.lastOrNull()
+                        val added = PrescribedSetDraft(
+                            weightText = last?.weightText ?: draft.weightText,
+                            repsText = last?.repsText ?: draft.repsText.ifBlank { "8" },
+                        )
+                        onUpdate(draft.copy(customSets = draft.customSets + added))
+                    },
+                    style = LoopLogButtonStyle.MUTED,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplatePrescriptionField(
+    label: String,
+    value: String,
+    placeholder: String,
+    keyboardType: KeyboardType,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = label,
+            style = typography.caption,
+            color = colors.textMuted,
+            maxLines = 1,
+        )
+        TemplateCompactNumericInput(
+            value = value,
+            placeholder = placeholder,
+            keyboardType = keyboardType,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun TemplateCompactNumericInput(
+    value: String,
+    placeholder: String,
+    keyboardType: KeyboardType,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor = if (isFocused) colors.workout else colors.borderSubtle
+
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        textStyle = typography.numericBody.copy(
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center,
+        ),
+        cursorBrush = SolidColor(colors.workout),
+        modifier = modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.surface)
+            .border(
+                width = if (isFocused) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = RoundedCornerShape(10.dp),
+            )
+            .onFocusChanged { isFocused = it.isFocused },
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = typography.numericBody,
+                        color = colors.textMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                innerTextField()
+            }
+        },
+    )
+}
+
+private fun formatStepKgLabel(stepKg: Double): String =
+    if (abs(stepKg - stepKg.roundToInt()) < 0.01) {
+        stepKg.roundToInt().toString()
+    } else {
+        stepKg.toString()
+    }
 
 /**
  * Read-only workout history detail sheet opened from Recent Workout History items.

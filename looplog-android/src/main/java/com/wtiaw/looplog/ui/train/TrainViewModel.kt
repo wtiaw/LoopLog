@@ -11,8 +11,12 @@ import com.wtiaw.looplog.service.WorkoutRestTimerService
 import com.wtiaw.looplog.workoutcore.workout.Exercise
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
 import com.wtiaw.looplog.workoutcore.workout.MuscleRecoveryStatus
+import com.wtiaw.looplog.workoutcore.workout.PrescribedSet
+import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
+import com.wtiaw.looplog.workoutcore.workout.TemplateExercise
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSession
+import com.wtiaw.looplog.workoutcore.workout.WorkoutTemplate
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -76,8 +80,7 @@ class TrainViewModel(
         val active = snapshot?.activeSession ?: return@combine null
         mapLiveState(
             session = active,
-            exercises = snapshot.exercises,
-            completedHistory = snapshot.recentCompletedSessions,
+            snapshot = snapshot,
             nowMs = nowMs,
             restTimer = timerState,
         )
@@ -228,12 +231,16 @@ class TrainViewModel(
     fun createTemplate(
         name: String,
         splitShort: String,
-        exerciseIds: List<String>,
+        exercises: List<TemplateExerciseUi>,
         onMessage: (String) -> Unit,
     ) {
         viewModelScope.launch {
             runCatching {
-                workoutRepository.createTemplate(name, splitShort, exerciseIds)
+                workoutRepository.createTemplateWithExercises(
+                    name = name,
+                    splitShort = splitShort,
+                    exercises = exercises.toDomainPrescriptions(),
+                )
             }.onSuccess {
                 onMessage("已新建模板「$name」")
             }.onFailure {
@@ -246,8 +253,8 @@ class TrainViewModel(
         viewModelScope.launch {
             runCatching { workoutRepository.importBuiltInTemplates() }
                 .onSuccess { added ->
-                    if (added > 0) onMessage("已导入 $added 套推/拉/腿模板")
-                    else onMessage("推荐模板已存在")
+                    if (added > 0) onMessage("已导入 $added 套科学训练模板")
+                    else onMessage("科学预设模板已存在")
                 }
                 .onFailure { onMessage("导入模板失败：${it.message}") }
         }
@@ -257,12 +264,17 @@ class TrainViewModel(
         templateId: String,
         name: String,
         splitShort: String,
-        exerciseIds: List<String>,
+        exercises: List<TemplateExerciseUi>,
         onMessage: (String) -> Unit,
     ) {
         viewModelScope.launch {
             runCatching {
-                workoutRepository.updateTemplate(templateId, name, splitShort, exerciseIds)
+                workoutRepository.updateTemplateWithExercises(
+                    templateId = templateId,
+                    name = name,
+                    splitShort = splitShort,
+                    exercises = exercises.toDomainPrescriptions(),
+                )
             }.onSuccess {
                 onMessage("已更新模板「$name」")
             }.onFailure {
@@ -334,20 +346,60 @@ class TrainViewModel(
         }
 
         val templatesUi = snapshot.templates.map { tpl ->
-            val names = tpl.exercises.mapNotNull { exerciseById[it.exerciseId]?.name }
+            val sortedItems = tpl.exercises.sortedBy { it.sortOrder }
+            val recsForTemplate = snapshot.templateRecommendations[tpl.id].orEmpty()
+            val templateExercisesUi = sortedItems.map { item ->
+                val def = exerciseById[item.exerciseId]
+                val rec = recsForTemplate[item.exerciseId]
+                TemplateExerciseUi(
+                    id = item.id,
+                    exerciseId = item.exerciseId,
+                    exerciseName = def?.name ?: item.exerciseId,
+                    muscleLabel = (def?.muscleGroup ?: MuscleGroup.CHEST).toMuscleLabel(),
+                    targetSets = item.targetSets,
+                    targetWeightKg = item.targetWeightKg,
+                    targetReps = item.targetReps,
+                    targetRepMax = item.targetRepMax,
+                    restSec = item.restSec,
+                    progressionScheme = item.progressionScheme,
+                    progressionStepKg = item.progressionStepKg,
+                    targetPercent1Rm = item.targetPercent1Rm,
+                    customSets = item.customSets.map { PrescribedSetUi(it.weightKg, it.reps) },
+                    prescribedVolumeKg = WorkoutLogic.calculateExercisePrescribedVolumeKg(item),
+                    summaryText = WorkoutLogic.formatPrescribedSummary(item),
+                    recommendationHint = rec?.reasonText,
+                )
+            }
+            val names = templateExercisesUi.map { it.exerciseName }
             val summary = when {
                 names.isEmpty() -> "暂无动作"
                 names.size <= 3 -> names.joinToString(" · ")
                 else -> "${names.take(3).joinToString(" · ")} 等${names.size}项"
             }
-            val avgRestSec = tpl.exercises.firstOrNull()?.restSec ?: 90
+            val avgRestSec = if (sortedItems.isNotEmpty()) {
+                sortedItems.map { it.restSec }.average().roundToInt()
+            } else {
+                90
+            }
+            val primaryNonCustomScheme = sortedItems
+                .asSequence()
+                .map { it.progressionScheme }
+                .filter { it != ProgressionScheme.CUSTOM }
+                .groupingBy { it }
+                .eachCount()
+                .maxByOrNull { it.value }
+                ?.key
             TrainTemplateUi(
                 id = tpl.id,
                 name = tpl.name,
                 splitShort = tpl.splitShort,
                 exerciseSummary = summary,
-                exerciseCount = tpl.exercises.size,
-                exerciseIds = tpl.exercises.sortedBy { it.sortOrder }.map { it.exerciseId },
+                exerciseCount = sortedItems.size,
+                exerciseIds = sortedItems.map { it.exerciseId },
+                exercises = templateExercisesUi,
+                prescribedVolumeKg = WorkoutLogic.calculateTemplatePrescribedVolumeKg(tpl),
+                totalSets = sortedItems.sumOf { WorkoutLogic.effectivePrescribedSets(it).size },
+                progressionBadge = primaryNonCustomScheme?.toBadgeLabel(),
                 lastUsedText = formatRelativeDays(tpl.lastUsedAtEpochMs, today, zone),
                 restText = WorkoutLogic.formatRestDuration(avgRestSec),
                 isRecommended = tpl.id == snapshot.recommendedTemplateId,
@@ -408,15 +460,23 @@ class TrainViewModel(
 
     private fun mapLiveState(
         session: WorkoutSession,
-        exercises: List<Exercise>,
-        completedHistory: List<WorkoutSession>,
+        snapshot: WorkoutHubSnapshot,
         nowMs: Long,
         restTimer: RestTimerState,
     ): LiveWorkoutUiState {
-        val exerciseById = exercises.associateBy(Exercise::id)
+        val exerciseById = snapshot.exercises.associateBy(Exercise::id)
+        val completedHistory = snapshot.recentCompletedSessions
+        val sourceTemplate = session.templateId?.let { tid ->
+            snapshot.templates.firstOrNull { it.id == tid }
+        }
+        val templateExercises = sourceTemplate?.exercises?.sortedBy { it.sortOrder }.orEmpty()
+        val templateRecs = session.templateId?.let { snapshot.templateRecommendations[it] }.orEmpty()
         val elapsedSec = ((nowMs - session.startedAtEpochMs).coerceAtLeast(0L) / 1_000L).toInt()
         val liveExercises = session.exercises.sortedBy { it.sortOrder }.map { ex ->
             val def = exerciseById[ex.exerciseId]
+            val templateEx = templateExercises.firstOrNull {
+                it.exerciseId == ex.exerciseId && it.sortOrder == ex.sortOrder
+            } ?: templateExercises.firstOrNull { it.exerciseId == ex.exerciseId }
             val prevSets = WorkoutLogic.prefillFromLastSession(ex.exerciseId, completedHistory)
             val setsUi = ex.sets.sortedBy { it.setIndex }.map { set ->
                 val prior = prevSets.getOrNull(set.setIndex)
@@ -434,13 +494,40 @@ class TrainViewModel(
                     completed = set.completed,
                 )
             }
+            val completedVolumeKg = ex.sets.sumOf { set ->
+                if (set.completed && set.weightKg.isFinite() && set.weightKg > 0.0 && set.reps > 0) {
+                    set.weightKg * set.reps
+                } else {
+                    0.0
+                }
+            }
+            val rec = if (templateEx != null) {
+                templateRecs[ex.exerciseId] ?: WorkoutLogic.computeNextPrescription(templateEx, completedHistory)
+            } else {
+                null
+            }
+            val targetVolumeKg = if (rec != null) {
+                rec.sets.sumOf { set ->
+                    if (set.weightKg.isFinite() && set.weightKg > 0.0 && set.reps > 0) {
+                        set.weightKg * set.reps
+                    } else {
+                        0.0
+                    }
+                }
+            } else {
+                0.0
+            }
             LiveExerciseUi(
                 sessionExerciseId = ex.id,
                 exerciseId = ex.exerciseId,
                 name = def?.name ?: ex.exerciseId,
                 muscleLabel = (ex.muscleGroup ?: def?.muscleGroup ?: MuscleGroup.CHEST).toMuscleLabel(),
-                restSec = def?.defaultRestSec ?: 90,
+                restSec = templateEx?.restSec ?: def?.defaultRestSec ?: 90,
                 sets = setsUi,
+                completedVolumeKg = completedVolumeKg,
+                targetVolumeKg = targetVolumeKg,
+                progressionHint = if (templateEx != null) rec?.reasonText?.takeIf { it.isNotBlank() } else null,
+                isDeload = rec?.isDeload ?: false,
             )
         }
 
@@ -450,6 +537,8 @@ class TrainViewModel(
             splitShort = session.splitShort,
             elapsedSec = elapsedSec,
             exercises = liveExercises,
+            completedVolumeKg = liveExercises.sumOf { it.completedVolumeKg },
+            targetVolumeKg = liveExercises.sumOf { it.targetVolumeKg },
             restTimer = RestTimerUi(
                 isRunning = restTimer.isRunning,
                 remainingSec = restTimer.remainingSec,
@@ -460,6 +549,43 @@ class TrainViewModel(
             isFreeWorkout = session.templateId == null,
         )
     }
+
+    private fun List<TemplateExerciseUi>.toDomainPrescriptions(): List<TemplateExercise> =
+        mapIndexed { index, item ->
+            val safeWeight = item.targetWeightKg.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val safeReps = item.targetReps.coerceAtLeast(1)
+            val safeCustomSets = item.customSets.mapNotNull { set ->
+                val w = set.weightKg.takeIf { it.isFinite() && it >= 0.0 } ?: return@mapNotNull null
+                PrescribedSet(w, set.reps.coerceAtLeast(1))
+            }
+            val safeSets = if (safeCustomSets.isNotEmpty()) safeCustomSets.size else item.targetSets.coerceAtLeast(1)
+            val safeRest = item.restSec.coerceAtLeast(0)
+            val safeStep = item.progressionStepKg.takeIf { it.isFinite() && it > 0.0 } ?: 2.5
+            val safeRepMax = if (item.progressionScheme == ProgressionScheme.DOUBLE) {
+                item.targetRepMax?.coerceAtLeast(safeReps) ?: (safeReps + 4)
+            } else {
+                null
+            }
+            val safePercent = if (item.progressionScheme == ProgressionScheme.PERCENT_1RM) {
+                (item.targetPercent1Rm?.takeIf { it.isFinite() } ?: 0.80).coerceIn(0.40, 1.0)
+            } else {
+                null
+            }
+            TemplateExercise(
+                id = item.id,
+                exerciseId = item.exerciseId,
+                sortOrder = index,
+                targetSets = safeSets,
+                restSec = safeRest,
+                targetWeightKg = safeWeight,
+                targetReps = safeReps,
+                targetRepMax = safeRepMax,
+                progressionScheme = item.progressionScheme,
+                progressionStepKg = safeStep,
+                targetPercent1Rm = safePercent,
+                customSets = safeCustomSets,
+            )
+        }
 
     private fun formatRelativeDays(lastUsedMs: Long?, today: LocalDate, zone: ZoneId): String {
         if (lastUsedMs == null) return "未练过"

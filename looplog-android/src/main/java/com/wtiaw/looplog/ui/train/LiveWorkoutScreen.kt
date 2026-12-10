@@ -18,6 +18,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -123,6 +125,9 @@ fun LiveWorkoutScreen(
             LiveWorkoutTopBar(
                 title = state.title,
                 elapsedSec = state.elapsedSec,
+                completedVolumeKg = state.completedVolumeKg,
+                targetVolumeKg = state.targetVolumeKg,
+                isFreeWorkout = state.isFreeWorkout,
                 onCollapse = callbacks.onCollapse,
                 onOpenSummary = { showSummarySheet = true },
             )
@@ -232,76 +237,159 @@ fun LiveWorkoutScreen(
 private fun LiveWorkoutTopBar(
     title: String,
     elapsedSec: Int,
+    completedVolumeKg: Double,
+    targetVolumeKg: Double,
+    isFreeWorkout: Boolean,
     onCollapse: () -> Unit,
     onOpenSummary: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     val pulse by rememberSeamlessPulse(label = "LiveElapsedPulse")
+    val hasTarget = !isFreeWorkout && targetVolumeKg > 0.0
+    val targetProgress = if (hasTarget) {
+        (completedVolumeKg / targetVolumeKg).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = LoopLogMotion.waterFillSpring(),
+        label = "LiveTopVolumeProgress",
+    )
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LoopLogPillButton(
-                text = "收起",
-                onClick = onCollapse,
-                style = LoopLogButtonStyle.MUTED,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = typography.titleSm,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LoopLogPillButton(
+                    text = "收起",
+                    onClick = onCollapse,
+                    style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .graphicsLayer {
-                                val s = 0.85f + pulse * 0.28f
-                                scaleX = s
-                                scaleY = s
-                                alpha = 0.55f + pulse * 0.45f
-                            }
-                            .clip(CircleShape)
-                            .background(colors.workout),
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = formatElapsedMmSs(elapsedSec),
-                        style = typography.numericBody.copy(fontSize = typography.label.fontSize),
+                        text = title,
+                        style = typography.titleSm,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .graphicsLayer {
+                                    val s = 0.85f + pulse * 0.28f
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = 0.55f + pulse * 0.45f
+                                }
+                                .clip(CircleShape)
+                                .background(colors.workout),
+                        )
+                        Text(
+                            text = formatElapsedMmSs(elapsedSec),
+                            style = typography.numericBody.copy(fontSize = typography.label.fontSize),
+                            color = colors.workout,
+                        )
+                    }
+                }
+            }
+
+            LoopLogPillButton(
+                text = "完成",
+                onClick = onOpenSummary,
+                style = LoopLogButtonStyle.PRIMARY,
+                accentColor = colors.habit,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+
+        // Live Volume Summary Strip (Completed / Target Volume)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.borderSubtle, RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (hasTarget) "已完成 / 预计容量" else "已完成容量",
+                    style = typography.caption.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textSecondary,
+                )
+                if (hasTarget) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = formatVolumeNumber(completedVolumeKg),
+                            style = typography.numericBody,
+                            color = if (targetProgress >= 1f) colors.habit else colors.workout,
+                        )
+                        Text(
+                            text = "/ ${formatVolumeKg(targetVolumeKg)}",
+                            style = typography.caption.copy(fontFeatureSettings = "tnum"),
+                            color = colors.textSecondary,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = formatVolumeKg(completedVolumeKg),
+                        style = typography.numericBody,
                         color = colors.workout,
                     )
                 }
             }
+            if (hasTarget) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceMuted),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedProgress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(if (targetProgress >= 1f) colors.habit else colors.workout),
+                    )
+                }
+            }
         }
-
-        LoopLogPillButton(
-            text = "完成",
-            onClick = onOpenSummary,
-            style = LoopLogButtonStyle.PRIMARY,
-            accentColor = colors.habit,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LiveExerciseCard(
     index: Int,
@@ -361,6 +449,60 @@ private fun LiveExerciseCard(
                 RestDurationBadge(
                     restText = WorkoutLogic.formatRestDuration(exercise.restSec),
                 )
+            }
+
+            // Live exercise volume pill + Progressive Overload recommendation banner
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (exercise.completedVolumeKg > 0.0) colors.workoutSoft else colors.surfaceMuted,
+                        )
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = "本动作 ${formatVolumeKg(exercise.completedVolumeKg)}",
+                        style = typography.caption.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = if (exercise.completedVolumeKg > 0.0) colors.workout else colors.textSecondary,
+                        maxLines = 1,
+                    )
+                }
+
+                if (!exercise.progressionHint.isNullOrBlank()) {
+                    val hintBg = if (exercise.isDeload) {
+                        colors.danger.copy(alpha = 0.12f)
+                    } else {
+                        colors.habitSoft
+                    }
+                    val hintFg = if (exercise.isDeload) {
+                        colors.danger
+                    } else {
+                        colors.habit
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(hintBg)
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = exercise.progressionHint,
+                            style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                            color = hintFg,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
 
             // 5-column header row: 组 | 上次 | 重量 kg | 次数 | ✓
@@ -889,25 +1031,6 @@ private fun RestBarActionPill(
     }
 }
 
-private fun sanitizeDecimalInput(raw: String): String {
-    val builder = StringBuilder()
-    var hasDot = false
-    for (ch in raw) {
-        if (ch.isDigit()) {
-            builder.append(ch)
-        } else if (ch == '.' && !hasDot) {
-            hasDot = true
-            if (builder.isEmpty()) builder.append('0')
-            builder.append('.')
-        }
-        if (builder.length >= 6) break
-    }
-    return builder.toString()
-}
-
-private fun sanitizeIntegerInput(raw: String): String =
-    raw.filter { it.isDigit() }.take(4)
-
 @Preview(showBackground = true, name = "Live Workout - Light")
 @Composable
 private fun LiveWorkoutLightPreview() {
@@ -935,18 +1058,24 @@ private fun sampleLiveWorkoutUiState() = LiveWorkoutUiState(
     title = "推日 · 胸 / 肩 / 三头",
     splitShort = "推",
     elapsedSec = 2058,
+    completedVolumeKg = 1390.0,
+    targetVolumeKg = 2550.0,
     exercises = listOf(
         LiveExerciseUi(
             sessionExerciseId = "se-1",
             exerciseId = "barbell-bench-press",
             name = "平板杠铃卧推",
             muscleLabel = "胸",
-            restSec = 90,
+            restSec = 50,
             sets = listOf(
                 LiveSetUi("s1", 1, "75 × 10", "75", "10", true),
                 LiveSetUi("s2", 2, "80 × 8", "80", "8", true),
                 LiveSetUi("s3", 3, "80 × 8", "80", "8", false),
             ),
+            completedVolumeKg = 1390.0,
+            targetVolumeKg = 2030.0,
+            progressionHint = "线性递增 +2.5kg（上次全组达标）",
+            isDeload = false,
         ),
         LiveExerciseUi(
             sessionExerciseId = "se-2",
@@ -957,6 +1086,10 @@ private fun sampleLiveWorkoutUiState() = LiveWorkoutUiState(
             sets = listOf(
                 LiveSetUi("s4", 1, "26 × 10", "26", "10", false),
             ),
+            completedVolumeKg = 0.0,
+            targetVolumeKg = 520.0,
+            progressionHint = "连续2次未达标 · 建议减载 -10% 恢复",
+            isDeload = true,
         ),
     ),
     restTimer = RestTimerUi(

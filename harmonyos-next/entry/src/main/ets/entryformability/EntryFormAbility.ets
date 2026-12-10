@@ -149,7 +149,7 @@ export default class EntryFormAbility extends FormExtensionAbility {
       const name: string = item.name.trim();
       const amt: string = item.amount.trim();
       if (name.length > 0 && amt.length > 0) {
-        parts.push(`${name} ${amt}`);
+        parts.push(`${name} × ${amt}`);
       } else if (name.length > 0) {
         parts.push(name);
       }

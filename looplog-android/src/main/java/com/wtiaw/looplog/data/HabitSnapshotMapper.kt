@@ -188,7 +188,11 @@ internal fun MedSlotWithItems.toDomain(): MedScheduleSlot = MedScheduleSlot(
 )
 
 internal fun List<MedSlotItem>.summary(): String =
-    joinToString(" + ") { "${it.medName} ${it.doseText}".trimEnd() }
+    joinToString(" + ") { item ->
+        val name = item.medName.trim()
+        val dose = item.doseText.trim()
+        if (dose.isNotEmpty()) "$name × $dose" else name
+    }
 
 internal fun HabitTargetDirection.toLoopTarget() = when (this) {
     HabitTargetDirection.AT_LEAST -> NumericalHabitType.AT_LEAST

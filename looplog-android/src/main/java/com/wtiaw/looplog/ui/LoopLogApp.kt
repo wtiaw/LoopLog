@@ -313,8 +313,12 @@ fun LoopLogApp(
                 onStartFreeWorkout = { trainViewModel.startFreeWorkout(showMsg) },
                 onResumeActiveWorkout = { trainViewModel.openActiveWorkout() },
                 onStartTemplate = { templateId -> trainViewModel.startTemplate(templateId, showMsg) },
-                onCreateTemplate = { name, split, ids -> trainViewModel.createTemplate(name, split, ids, showMsg) },
-                onUpdateTemplate = { id, name, split, ids -> trainViewModel.updateTemplate(id, name, split, ids, showMsg) },
+                onCreateTemplate = { name, split, exercises ->
+                    trainViewModel.createTemplate(name, split, exercises, showMsg)
+                },
+                onUpdateTemplate = { id, name, split, exercises ->
+                    trainViewModel.updateTemplate(id, name, split, exercises, showMsg)
+                },
                 onDeleteTemplate = { templateId -> trainViewModel.deleteTemplate(templateId, showMsg) },
                 onImportStarterTemplates = { trainViewModel.importStarterTemplates(showMsg) },
                 onCreateCustomExercise = { name, group, rest ->

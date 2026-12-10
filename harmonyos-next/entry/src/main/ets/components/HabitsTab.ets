@@ -866,7 +866,7 @@ export struct HabitsTab {
         continue;
       }
       const a: string = it.amount.trim();
-      parts.push(a.length > 0 ? `${n} ${a}` : n);
+      parts.push(a.length > 0 ? `${n} × ${a}` : n);
     }
     return parts.join(' + ');
   }
