@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.wtiaw.looplog.workoutcore.bridge.ModuleVisibilityConfig
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlan
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlanLogic
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -29,6 +31,7 @@ data class AppUserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val profileHeightCm: Float = 176f,
     val profileTargetWeightKg: Float = 70.0f,
+    val activeWorkoutPlanRaw: String? = null,
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -39,6 +42,7 @@ class PreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HEIGHT_CM = floatPreferencesKey("profile_height_cm")
         val TARGET_WEIGHT_KG = floatPreferencesKey("profile_target_weight_kg")
+        val ACTIVE_WORKOUT_PLAN = stringPreferencesKey("active_workout_plan")
     }
 
     val settingsFlow: Flow<AppUserSettings> = context.loopLogDataStore.data.map { prefs ->
@@ -54,7 +58,26 @@ class PreferencesRepository(private val context: Context) {
             themeMode = theme,
             profileHeightCm = prefs[Keys.HEIGHT_CM] ?: 176f,
             profileTargetWeightKg = prefs[Keys.TARGET_WEIGHT_KG] ?: 70.0f,
+            activeWorkoutPlanRaw = prefs[Keys.ACTIVE_WORKOUT_PLAN],
         )
+    }
+
+    suspend fun setActiveWorkoutPlan(plan: WorkoutPlan?) {
+        context.loopLogDataStore.edit { prefs ->
+            if (plan == null) {
+                prefs.remove(Keys.ACTIVE_WORKOUT_PLAN)
+            } else {
+                prefs[Keys.ACTIVE_WORKOUT_PLAN] = WorkoutPlanLogic.serializePlan(plan)
+            }
+        }
+    }
+
+    internal suspend fun updateActiveWorkoutPlan(transform: (WorkoutPlan) -> WorkoutPlan): WorkoutPlan? {
+        val updated = context.loopLogDataStore.edit { prefs ->
+            val current = prefs[Keys.ACTIVE_WORKOUT_PLAN]?.let(WorkoutPlanLogic::parsePlan) ?: return@edit
+            prefs[Keys.ACTIVE_WORKOUT_PLAN] = WorkoutPlanLogic.serializePlan(transform(current))
+        }
+        return updated[Keys.ACTIVE_WORKOUT_PLAN]?.let(WorkoutPlanLogic::parsePlan)
     }
 
     suspend fun completeOnboarding(trainEnabled: Boolean, bodyEnabled: Boolean) {

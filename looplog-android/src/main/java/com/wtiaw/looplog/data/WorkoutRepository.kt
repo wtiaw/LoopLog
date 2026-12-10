@@ -10,6 +10,7 @@ import com.wtiaw.looplog.workoutcore.bridge.HabitPresetType
 import com.wtiaw.looplog.workoutcore.bridge.HabitWorkoutBridge
 import com.wtiaw.looplog.workoutcore.bridge.HabitWorkoutLinkRule
 import com.wtiaw.looplog.workoutcore.workout.BuiltInExerciseSeeds
+import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanSeeds
 import com.wtiaw.looplog.workoutcore.workout.BuiltInTemplateSeeds
 import com.wtiaw.looplog.workoutcore.workout.Exercise
 import com.wtiaw.looplog.workoutcore.workout.ExerciseRecordType
@@ -19,6 +20,8 @@ import com.wtiaw.looplog.workoutcore.workout.PrescribedSet
 import com.wtiaw.looplog.workoutcore.workout.ProgressionRecommendation
 import com.wtiaw.looplog.workoutcore.workout.TemplateExercise
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlan
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlanLogic
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSession
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSessionStatus
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSet
@@ -86,6 +89,39 @@ class WorkoutRepository internal constructor(
         }
         added
     }
+
+    suspend fun activateBuiltInPlan(
+        planId: String,
+        today: LocalDate,
+        preferences: PreferencesRepository,
+    ): WorkoutPlan {
+        val bundle = requireNotNull(BuiltInPlanSeeds.bundles.firstOrNull { it.plan.id == planId }) {
+            "Unknown workout plan $planId"
+        }
+        db.withTransaction {
+            val missingExercises = BuiltInExerciseSeeds.exercises
+                .filter { dao.findExercise(it.id) == null }
+                .map(Exercise::toEntity)
+            if (missingExercises.isNotEmpty()) dao.upsertExercises(missingExercises)
+            for (template in bundle.templates) {
+                val previousUse = dao.findTemplate(template.id)?.template?.lastUsedAtMs
+                saveTemplate(template.copy(lastUsedAtEpochMs = previousUse))
+            }
+        }
+        val active = bundle.plan.copy(startDateIso = today.toString())
+        preferences.setActiveWorkoutPlan(active)
+        return active
+    }
+
+    suspend fun saveCustomPlan(plan: WorkoutPlan, preferences: PreferencesRepository) {
+        preferences.setActiveWorkoutPlan(plan)
+    }
+
+    suspend fun postponeTodaySchedule(today: LocalDate, preferences: PreferencesRepository): WorkoutPlan? =
+        preferences.updateActiveWorkoutPlan { WorkoutPlanLogic.postponeDate(it, today.toString()) }
+
+    suspend fun undoPostponeTodaySchedule(today: LocalDate, preferences: PreferencesRepository): WorkoutPlan? =
+        preferences.updateActiveWorkoutPlan { WorkoutPlanLogic.undoPostponeDate(it, today.toString()) }
 
     fun observeWorkoutHubSnapshot(): Flow<WorkoutHubSnapshot> {
         val completed = dao.observeCompletedSessions().map { rows -> rows.map(SessionWithExercises::toDomain) }
