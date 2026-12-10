@@ -5,6 +5,8 @@ import com.wtiaw.looplog.workoutcore.workout.BuiltInExerciseSeeds
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
 import com.wtiaw.looplog.workoutcore.workout.MuscleRecoveryStatus
 import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
+import com.wtiaw.looplog.workoutcore.workout.ScheduleDayStatus
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlan
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -83,6 +85,34 @@ data class ExerciseItemUi(
 )
 
 @Immutable
+data class ScheduleDayUi(
+    val dateIso: String,
+    val dayLabel: String,
+    val isToday: Boolean,
+    val isRestDay: Boolean,
+    val templateId: String?,
+    val shortLabel: String,
+    val status: ScheduleDayStatus,
+)
+
+@Immutable
+data class ActivePlanUiModel(
+    val planId: String,
+    val planName: String,
+    val cadenceBadge: String,
+    val scienceSummary: String,
+    val isTodayPostponed: Boolean,
+    val weekDays: List<ScheduleDayUi>,
+    val todayStatus: ScheduleDayStatus,
+    val todayTemplateId: String?,
+    val todayTemplateName: String?,
+    val todayVolumeKg: Double,
+    val todayExerciseCount: Int,
+    val nextWorkoutTemplateId: String?,
+    val nextWorkoutLabel: String?,
+)
+
+@Immutable
 data class TrainHubUiState(
     val todayDateText: String,
     val activeSessionTitle: String? = null,
@@ -93,6 +123,7 @@ data class TrainHubUiState(
     val templates: List<TrainTemplateUi> = emptyList(),
     val recentWorkouts: List<RecentWorkoutUi> = emptyList(),
     val exercises: List<ExerciseItemUi> = emptyList(),
+    val activePlan: ActivePlanUiModel? = null,
 )
 
 @Immutable
@@ -151,6 +182,11 @@ data class TrainCallbacks(
     val onDeleteTemplate: (templateId: String) -> Unit = {},
     val onImportStarterTemplates: () -> Unit = {},
     val onCreateCustomExercise: (name: String, muscleGroup: MuscleGroup, restSec: Int) -> Unit = { _, _, _ -> },
+    val onActivateBuiltInPlan: (planId: String) -> Unit = {},
+    val onSaveCustomPlan: (plan: WorkoutPlan) -> Unit = {},
+    val onPostponeToday: () -> Unit = {},
+    val onUndoPostponeToday: () -> Unit = {},
+    val onClearActivePlan: () -> Unit = {},
 )
 
 @Immutable

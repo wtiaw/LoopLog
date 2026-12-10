@@ -95,8 +95,8 @@ fun LoopLogApp(
         },
     )
     val trainViewModel: TrainViewModel = viewModel(
-        factory = remember(appContext, workoutRepository) {
-            TrainViewModel.Factory(appContext, workoutRepository)
+        factory = remember(appContext, workoutRepository, preferencesRepository) {
+            TrainViewModel.Factory(appContext, workoutRepository, preferencesRepository)
         },
     )
     val bodyViewModel: BodyViewModel = viewModel(
@@ -324,6 +324,11 @@ fun LoopLogApp(
                 onCreateCustomExercise = { name, group, rest ->
                     trainViewModel.createCustomExercise(name, group, rest, showMsg)
                 },
+                onActivateBuiltInPlan = { planId -> trainViewModel.activateBuiltInPlan(planId, showMsg) },
+                onSaveCustomPlan = { plan -> trainViewModel.saveCustomPlan(plan, showMsg) },
+                onPostponeToday = { trainViewModel.postponeToday(showMsg) },
+                onUndoPostponeToday = { trainViewModel.undoPostponeToday(showMsg) },
+                onClearActivePlan = { trainViewModel.clearActivePlan(showMsg) },
             )
         }
 

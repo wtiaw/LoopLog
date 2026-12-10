@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.wtiaw.looplog.data.AppUserSettings
+import com.wtiaw.looplog.data.PreferencesRepository
 import com.wtiaw.looplog.data.WorkoutHubSnapshot
 import com.wtiaw.looplog.data.WorkoutRepository
 import com.wtiaw.looplog.service.RestTimerState
@@ -15,6 +17,8 @@ import com.wtiaw.looplog.workoutcore.workout.PrescribedSet
 import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
 import com.wtiaw.looplog.workoutcore.workout.TemplateExercise
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlan
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlanLogic
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSession
 import com.wtiaw.looplog.workoutcore.workout.WorkoutTemplate
 import java.time.DayOfWeek
@@ -38,6 +42,7 @@ import kotlinx.coroutines.launch
 class TrainViewModel(
     private val appContext: Context,
     private val workoutRepository: WorkoutRepository,
+    private val preferencesRepository: PreferencesRepository,
 ) : ViewModel() {
 
     private val _isLiveOverlayOpen = MutableStateFlow(false)
@@ -51,6 +56,14 @@ class TrainViewModel(
             initialValue = null,
         )
 
+    private val settingsFlow: StateFlow<AppUserSettings> = preferencesRepository
+        .settingsFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AppUserSettings(),
+        )
+
     private val secondTicker = flow {
         while (true) {
             emit(System.currentTimeMillis())
@@ -60,9 +73,10 @@ class TrainViewModel(
 
     val hubUiState: StateFlow<TrainHubUiState> = combine(
         snapshotFlow,
+        settingsFlow,
         secondTicker,
-    ) { snapshot, nowMs ->
-        mapHubState(snapshot, nowMs)
+    ) { snapshot, settings, nowMs ->
+        mapHubState(snapshot, settings.activeWorkoutPlanRaw, nowMs)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -308,7 +322,75 @@ class TrainViewModel(
         }
     }
 
-    private fun mapHubState(snapshot: WorkoutHubSnapshot?, nowMs: Long): TrainHubUiState {
+    fun activateBuiltInPlan(planId: String, onMessage: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                workoutRepository.activateBuiltInPlan(planId, LocalDate.now(), preferencesRepository)
+            }.onSuccess { plan ->
+                onMessage("已启用「${plan.name}」")
+            }.onFailure {
+                onMessage("启用计划失败：${it.message}")
+            }
+        }
+    }
+
+    fun saveCustomPlan(plan: WorkoutPlan, onMessage: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                workoutRepository.saveCustomPlan(plan, preferencesRepository)
+            }.onSuccess {
+                onMessage("已保存排期「${plan.name}」")
+            }.onFailure {
+                onMessage("保存排期失败：${it.message}")
+            }
+        }
+    }
+
+    fun postponeToday(onMessage: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                workoutRepository.postponeTodaySchedule(LocalDate.now(), preferencesRepository)
+            }.onSuccess { updated ->
+                if (updated != null) {
+                    onMessage("已将今日训练顺延 1 天")
+                }
+            }.onFailure {
+                onMessage("顺延失败：${it.message}")
+            }
+        }
+    }
+
+    fun undoPostponeToday(onMessage: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                workoutRepository.undoPostponeTodaySchedule(LocalDate.now(), preferencesRepository)
+            }.onSuccess { updated ->
+                if (updated != null) {
+                    onMessage("已撤销今日顺延")
+                }
+            }.onFailure {
+                onMessage("撤销顺延失败：${it.message}")
+            }
+        }
+    }
+
+    fun clearActivePlan(onMessage: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                preferencesRepository.setActiveWorkoutPlan(null)
+            }.onSuccess {
+                onMessage("已停用当前训练计划")
+            }.onFailure {
+                onMessage("停用计划失败：${it.message}")
+            }
+        }
+    }
+
+    private fun mapHubState(
+        snapshot: WorkoutHubSnapshot?,
+        activeWorkoutPlanRaw: String?,
+        nowMs: Long,
+    ): TrainHubUiState {
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         if (snapshot == null) {
@@ -445,6 +527,51 @@ class TrainViewModel(
             )
         }
 
+        val completedDatesIso = snapshot.recentCompletedSessions
+            .mapTo(mutableSetOf()) { session ->
+                val ts = session.finishedAtEpochMs ?: session.startedAtEpochMs
+                Instant.ofEpochMilli(ts).atZone(zone).toLocalDate().toString()
+            }
+        val todayIso = today.toString()
+        val activePlanUi = activeWorkoutPlanRaw
+            ?.let(WorkoutPlanLogic::parsePlan)
+            ?.let { plan ->
+                val schedule = WorkoutPlanLogic.resolveSchedule(
+                    plan = plan,
+                    todayIso = todayIso,
+                    completedDatesIso = completedDatesIso,
+                )
+                val todayDay = schedule.todayDay
+                val todayTemplate = todayDay.templateId?.let { tid ->
+                    templatesUi.firstOrNull { it.id == tid }
+                }
+                ActivePlanUiModel(
+                    planId = schedule.plan.id,
+                    planName = schedule.plan.name,
+                    cadenceBadge = schedule.plan.cadenceBadge,
+                    scienceSummary = schedule.plan.scienceSummary,
+                    isTodayPostponed = todayIso in schedule.plan.postponedDatesIso,
+                    weekDays = schedule.weekDays.map { day ->
+                        ScheduleDayUi(
+                            dateIso = day.dateIso,
+                            dayLabel = day.dayLabel,
+                            isToday = day.isToday,
+                            isRestDay = day.isRestDay,
+                            templateId = day.templateId,
+                            shortLabel = day.shortLabel,
+                            status = day.status,
+                        )
+                    },
+                    todayStatus = todayDay.status,
+                    todayTemplateId = todayDay.templateId,
+                    todayTemplateName = todayTemplate?.name ?: todayDay.shortLabel.takeIf { !todayDay.isRestDay },
+                    todayVolumeKg = todayTemplate?.prescribedVolumeKg ?: 0.0,
+                    todayExerciseCount = todayTemplate?.exerciseCount ?: 0,
+                    nextWorkoutTemplateId = schedule.nextWorkoutTemplateId,
+                    nextWorkoutLabel = schedule.nextWorkoutLabel,
+                )
+            }
+
         return TrainHubUiState(
             todayDateText = formatTrainTodayDate(today),
             activeSessionTitle = active?.title,
@@ -455,6 +582,7 @@ class TrainViewModel(
             templates = templatesUi,
             recentWorkouts = recentUi,
             exercises = exercisesUi,
+            activePlan = activePlanUi,
         )
     }
 
@@ -627,9 +755,10 @@ class TrainViewModel(
     class Factory(
         private val appContext: Context,
         private val workoutRepository: WorkoutRepository,
+        private val preferencesRepository: PreferencesRepository,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            TrainViewModel(appContext, workoutRepository) as T
+            TrainViewModel(appContext, workoutRepository, preferencesRepository) as T
     }
 }

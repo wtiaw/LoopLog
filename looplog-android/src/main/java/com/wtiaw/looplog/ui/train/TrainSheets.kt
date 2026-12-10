@@ -69,9 +69,14 @@ import com.wtiaw.looplog.designsystem.LoopLogMotion
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.StopwatchIcon
+import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanSeeds
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
+import com.wtiaw.looplog.workoutcore.workout.PlanScheduleMode
 import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlan
+import com.wtiaw.looplog.workoutcore.workout.WorkoutPlanSlot
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -2028,6 +2033,636 @@ private fun SummaryStatTile(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+private val WEEKDAY_FULL_LABELS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+private val WEEKDAY_SHORT_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
+
+/**
+ * Bottom sheet for choosing a science-backed built-in workout plan or building
+ * a custom fixed-weekly / rolling-cycle schedule.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun WorkoutPlanSheet(
+    activePlanId: String?,
+    templates: List<TrainTemplateUi>,
+    onActivateBuiltInPlan: (planId: String) -> Unit,
+    onSaveCustomPlan: (WorkoutPlan) -> Unit,
+    onClearActivePlan: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var confirmClearPlan by remember { mutableStateOf(false) }
+
+    // Custom schedule state
+    var customPlanName by remember { mutableStateOf("我的自定义计划") }
+    var customMode by remember { mutableStateOf(PlanScheduleMode.FIXED_WEEKLY) }
+    val weeklyTemplateIds = remember {
+        mutableStateListOf<String?>().apply {
+            repeat(7) { add(null) }
+        }
+    }
+    val cycleTemplateIds = remember {
+        mutableStateListOf<String?>().apply {
+            if (templates.isNotEmpty()) {
+                add(templates.first().id)
+                add(null)
+            } else {
+                add(null)
+                add(null)
+            }
+        }
+    }
+    var expandedWeeklyIndex by remember { mutableIntStateOf(-1) }
+    var expandedCycleIndex by remember { mutableIntStateOf(-1) }
+
+    val templateById = remember(templates) { templates.associateBy(TrainTemplateUi::id) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "训练计划与排期",
+                    style = typography.titleSm,
+                    color = colors.textPrimary,
+                )
+                LoopLogPillButton(
+                    text = "关闭",
+                    onClick = onDismiss,
+                    style = LoopLogButtonStyle.MUTED,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+
+            // Segmented 2-tab switcher
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(colors.surfaceMuted)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf("科学计划", "自定义排期").forEachIndexed { index, title ->
+                    val isSelected = selectedTab == index
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(if (isSelected) colors.workout else colors.surfaceMuted)
+                            .clickable(role = Role.Tab) { selectedTab = index }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = title,
+                            style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                            color = if (isSelected) colors.onAccent else colors.textSecondary,
+                        )
+                    }
+                }
+            }
+
+            if (selectedTab == 0) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(
+                        items = BuiltInPlanSeeds.bundles,
+                        key = { it.plan.id },
+                    ) { bundle ->
+                        val plan = bundle.plan
+                        val isActive = activePlanId == plan.id
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(colors.canvas)
+                                .border(
+                                    width = if (isActive) 1.5.dp else 1.dp,
+                                    color = if (isActive) colors.workout else colors.borderSubtle,
+                                    shape = RoundedCornerShape(18.dp),
+                                )
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = plan.name,
+                                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (isActive) {
+                                        Text(
+                                            text = "当前启用 ✓",
+                                            style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = colors.habit,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(colors.habitSoft)
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = plan.cadenceBadge,
+                                        style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = colors.workout,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(colors.workoutSoft)
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+
+                            // Mini 7-day / cycle slot preview chips
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                plan.slots.forEach { slot ->
+                                    val isRest = slot.templateId == null
+                                    val dayCaption = if (plan.scheduleMode == PlanScheduleMode.FIXED_WEEKLY) {
+                                        WEEKDAY_SHORT_LABELS.getOrElse(slot.dayKey - 1) { "${slot.dayKey}" }
+                                    } else {
+                                        "D${slot.dayKey + 1}"
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (isRest) colors.surfaceMuted else colors.workoutSoft)
+                                            .padding(vertical = 5.dp, horizontal = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                                    ) {
+                                        Text(
+                                            text = dayCaption,
+                                            style = typography.caption.copy(
+                                                fontSize = 10.sp,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            color = colors.textMuted,
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = slot.shortLabel,
+                                            style = typography.caption.copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            ),
+                                            color = if (isRest) colors.textMuted else colors.workout,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = plan.scienceSummary,
+                                style = typography.caption.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textSecondary,
+                            )
+
+                            LoopLogPillButton(
+                                text = if (isActive) "重新启用此计划" else "启用此计划",
+                                onClick = {
+                                    onActivateBuiltInPlan(plan.id)
+                                    onDismiss()
+                                },
+                                style = if (isActive) LoopLogButtonStyle.SOFT_OUTLINED else LoopLogButtonStyle.PRIMARY,
+                                accentColor = colors.workout,
+                                softAccentColor = colors.workoutSoft,
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(vertical = 10.dp),
+                            )
+                        }
+                    }
+
+                    if (activePlanId != null) {
+                        item(key = "clear_active_plan") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(if (confirmClearPlan) colors.danger.copy(alpha = 0.12f) else colors.surfaceMuted)
+                                    .clickable(role = Role.Button) {
+                                        if (confirmClearPlan) {
+                                            onClearActivePlan()
+                                            onDismiss()
+                                        } else {
+                                            confirmClearPlan = true
+                                        }
+                                    }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (confirmClearPlan) "再次点击确认停用当前计划" else "停用当前计划",
+                                    style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = if (confirmClearPlan) colors.danger else colors.textSecondary,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Tab 2: 自定义排期
+                val activeTemplateIds = if (customMode == PlanScheduleMode.FIXED_WEEKLY) {
+                    weeklyTemplateIds.toList()
+                } else {
+                    cycleTemplateIds.toList()
+                }
+                val hasWorkoutSlot = activeTemplateIds.any { tid -> tid != null && templateById.containsKey(tid) }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item(key = "custom_plan_name") {
+                        TrainOutlinedTextField(
+                            value = customPlanName,
+                            onValueChange = { customPlanName = it },
+                            placeholder = "我的自定义计划",
+                        )
+                    }
+
+                    item(key = "custom_mode_toggle") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FilterChoiceChip(
+                                label = "按星期排期",
+                                selected = customMode == PlanScheduleMode.FIXED_WEEKLY,
+                                onClick = {
+                                    customMode = PlanScheduleMode.FIXED_WEEKLY
+                                    expandedCycleIndex = -1
+                                },
+                                selectedColor = colors.workout,
+                                selectedTextColor = colors.onAccent,
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChoiceChip(
+                                label = "滚动循环",
+                                selected = customMode == PlanScheduleMode.ROLLING_CYCLE,
+                                onClick = {
+                                    customMode = PlanScheduleMode.ROLLING_CYCLE
+                                    expandedWeeklyIndex = -1
+                                },
+                                selectedColor = colors.workout,
+                                selectedTextColor = colors.onAccent,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    if (templates.isEmpty()) {
+                        item(key = "custom_no_templates_hint") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.medSoft)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = "当前还没有可用训练模板，请先切换到「科学计划」启用一套计划，或返回主页点击「+ 新建」创建模板。",
+                                    style = typography.caption.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.med,
+                                )
+                            }
+                        }
+                    }
+
+                    if (customMode == PlanScheduleMode.FIXED_WEEKLY) {
+                        items(count = 7, key = { "weekly_slot_$it" }) { idx ->
+                            val assignedTpl = weeklyTemplateIds[idx]?.let(templateById::get)
+                            ScheduleSlotPickerRow(
+                                dayTitle = WEEKDAY_FULL_LABELS[idx],
+                                assignedTemplate = assignedTpl,
+                                templates = templates,
+                                isExpanded = expandedWeeklyIndex == idx,
+                                onToggleExpand = {
+                                    expandedWeeklyIndex = if (expandedWeeklyIndex == idx) -1 else idx
+                                },
+                                onSelectTemplate = { selectedId ->
+                                    weeklyTemplateIds[idx] = selectedId
+                                    expandedWeeklyIndex = -1
+                                },
+                            )
+                        }
+                    } else {
+                        item(key = "rolling_presets") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "快捷节律预设",
+                                    style = typography.caption.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textSecondary,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    listOf(
+                                        "练一休一" to (1 to 1),
+                                        "练二休一" to (2 to 1),
+                                        "练三休一" to (3 to 1),
+                                    ).forEach { (presetLabel, pattern) ->
+                                        FilterChoiceChip(
+                                            label = presetLabel,
+                                            selected = false,
+                                            onClick = {
+                                                val (onDays, offDays) = pattern
+                                                cycleTemplateIds.clear()
+                                                repeat(onDays) { i ->
+                                                    val tid = templates.getOrNull(i % templates.size.coerceAtLeast(1))?.id
+                                                    cycleTemplateIds.add(tid)
+                                                }
+                                                repeat(offDays) {
+                                                    cycleTemplateIds.add(null)
+                                                }
+                                                expandedCycleIndex = -1
+                                            },
+                                            selectedColor = colors.workout,
+                                            selectedTextColor = colors.onAccent,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        items(count = cycleTemplateIds.size, key = { "cycle_slot_$it" }) { idx ->
+                            val assignedTpl = cycleTemplateIds[idx]?.let(templateById::get)
+                            ScheduleSlotPickerRow(
+                                dayTitle = "第 ${idx + 1} 天",
+                                assignedTemplate = assignedTpl,
+                                templates = templates,
+                                isExpanded = expandedCycleIndex == idx,
+                                onToggleExpand = {
+                                    expandedCycleIndex = if (expandedCycleIndex == idx) -1 else idx
+                                },
+                                onSelectTemplate = { selectedId ->
+                                    cycleTemplateIds[idx] = selectedId
+                                    expandedCycleIndex = -1
+                                },
+                                onRemoveDay = if (cycleTemplateIds.size > 2) {
+                                    {
+                                        cycleTemplateIds.removeAt(idx)
+                                        if (expandedCycleIndex == idx) {
+                                            expandedCycleIndex = -1
+                                        } else if (expandedCycleIndex > idx) {
+                                            expandedCycleIndex -= 1
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+
+                        item(key = "add_cycle_day") {
+                            LoopLogPillButton(
+                                text = "+ 添加循环日",
+                                onClick = { cycleTemplateIds.add(null) },
+                                style = LoopLogButtonStyle.SOFT_OUTLINED,
+                                accentColor = colors.workout,
+                                softAccentColor = colors.workoutSoft,
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+
+                LoopLogPillButton(
+                    text = if (hasWorkoutSlot) "保存并启用排期" else "保存并启用排期（请至少安排 1 个训练日）",
+                    onClick = {
+                        val safeName = customPlanName.trim().ifEmpty { "我的自定义计划" }
+                        val slots = if (customMode == PlanScheduleMode.FIXED_WEEKLY) {
+                            (0 until 7).map { idx ->
+                                val tpl = weeklyTemplateIds[idx]?.let(templateById::get)
+                                WorkoutPlanSlot(
+                                    dayKey = idx + 1,
+                                    templateId = tpl?.id,
+                                    shortLabel = tpl?.splitShort?.ifBlank { tpl.name.take(2) }?.ifBlank { "练" } ?: "休",
+                                )
+                            }
+                        } else {
+                            cycleTemplateIds.mapIndexed { idx, tid ->
+                                val tpl = tid?.let(templateById::get)
+                                WorkoutPlanSlot(
+                                    dayKey = idx,
+                                    templateId = tpl?.id,
+                                    shortLabel = tpl?.splitShort?.ifBlank { tpl.name.take(2) }?.ifBlank { "练" } ?: "休",
+                                )
+                            }
+                        }
+                        val workoutCount = slots.count { it.templateId != null }
+                        val restCount = slots.size - workoutCount
+                        val badge = if (customMode == PlanScheduleMode.FIXED_WEEKLY) {
+                            "一周 $workoutCount 练"
+                        } else {
+                            "练${workoutCount}休${restCount}"
+                        }
+                        val summary = if (customMode == PlanScheduleMode.FIXED_WEEKLY) {
+                            "自定义按星期排期 · 每周 $workoutCount 次训练"
+                        } else {
+                            "自定义 ${slots.size} 天滚动循环 · ${workoutCount} 练 ${restCount} 休"
+                        }
+                        onSaveCustomPlan(
+                            WorkoutPlan(
+                                id = "custom_${System.currentTimeMillis()}",
+                                name = safeName,
+                                cadenceBadge = badge,
+                                scienceSummary = summary,
+                                scheduleMode = customMode,
+                                startDateIso = LocalDate.now().toString(),
+                                slots = slots,
+                                isCustom = true,
+                            ),
+                        )
+                        onDismiss()
+                    },
+                    enabled = hasWorkoutSlot,
+                    style = LoopLogButtonStyle.PRIMARY,
+                    accentColor = colors.workout,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScheduleSlotPickerRow(
+    dayTitle: String,
+    assignedTemplate: TrainTemplateUi?,
+    templates: List<TrainTemplateUi>,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onSelectTemplate: (String?) -> Unit,
+    onRemoveDay: (() -> Unit)? = null,
+) {
+    val colors = LoopLogTheme.colors
+    val typography = LoopLogTheme.typography
+    val isRest = assignedTemplate == null
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.canvas)
+            .border(
+                width = if (isExpanded) 1.5.dp else 1.dp,
+                color = if (isExpanded) colors.workout else colors.borderSubtle,
+                shape = RoundedCornerShape(14.dp),
+            )
+            .clickable(role = Role.Button, onClick = onToggleExpand)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = dayTitle,
+                    style = typography.label.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textSecondary,
+                    modifier = Modifier.width(52.dp),
+                )
+                if (isRest) {
+                    Text(
+                        text = "休息日",
+                        style = typography.body.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textMuted,
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        SplitTagBadge(splitShort = assignedTemplate.splitShort, size = 24.dp)
+                        Text(
+                            text = assignedTemplate.name,
+                            style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = if (isExpanded) "收起 ▾" else "选择 ▸",
+                    style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.workout,
+                )
+                if (onRemoveDay != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceMuted)
+                            .clickable(role = Role.Button, onClick = onRemoveDay),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "×",
+                            style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChoiceChip(
+                    label = "休息日",
+                    selected = assignedTemplate == null,
+                    onClick = { onSelectTemplate(null) },
+                    selectedColor = colors.textSecondary,
+                    selectedTextColor = colors.surface,
+                )
+                templates.forEach { tpl ->
+                    FilterChoiceChip(
+                        label = "${tpl.splitShort} · ${tpl.name}",
+                        selected = assignedTemplate?.id == tpl.id,
+                        onClick = { onSelectTemplate(tpl.id) },
+                        selectedColor = colors.workout,
+                        selectedTextColor = colors.onAccent,
+                    )
+                }
+            }
         }
     }
 }
