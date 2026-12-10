@@ -635,36 +635,23 @@ private fun WaterWidgetCard(
                     }
                 }
 
-                // Row 2: 3 customizable step pills + circular undo button
+                // Row 2: 3 uniform customizable step pills + circular undo button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LoopLogPillButton(
-                        text = "+${steps[0]}",
-                        onClick = { onAddWater(steps[0]) },
-                        modifier = Modifier.weight(1f),
-                        style = LoopLogButtonStyle.SOFT,
-                        accentColor = colors.water,
-                        softAccentColor = colors.waterSoft,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    )
-                    LoopLogPillButton(
-                        text = "+${steps[1]} ml",
-                        onClick = { onAddWater(steps[1]) },
-                        modifier = Modifier.weight(1f),
-                        style = LoopLogButtonStyle.PRIMARY,
-                        accentColor = colors.water,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    )
-                    LoopLogPillButton(
-                        text = "+${steps[2]}",
-                        onClick = { onAddWater(steps[2]) },
-                        modifier = Modifier.weight(1f),
-                        style = LoopLogButtonStyle.MUTED,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    )
+                    steps.forEach { stepMl ->
+                        LoopLogPillButton(
+                            text = "+${stepMl}ml",
+                            onClick = { onAddWater(stepMl) },
+                            modifier = Modifier.weight(1f),
+                            style = LoopLogButtonStyle.SOFT,
+                            accentColor = barFillColor,
+                            softAccentColor = barTrackColor,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .size(32.dp)

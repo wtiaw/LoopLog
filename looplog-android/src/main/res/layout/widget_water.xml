@@ -135,12 +135,12 @@
             android:layout_height="32dp"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_pill_water_primary"
+            android:background="@drawable/widget_pill_water_soft"
             android:fontFeatureSettings="tnum"
             android:gravity="center"
             android:maxLines="1"
             android:text="+300"
-            android:textColor="@color/widget_on_accent"
+            android:textColor="@color/widget_water"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>

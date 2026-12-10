@@ -1165,21 +1165,21 @@ private fun WaterPreviewCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 PreviewWaterChip(
-                    text = "+${steps[0]}",
+                    text = "+${steps[0]}ml",
                     bg = colors.waterSoft,
                     fg = colors.water,
                     modifier = Modifier.weight(1f),
                 )
                 PreviewWaterChip(
-                    text = "+${steps[1]} ml",
-                    bg = colors.water,
-                    fg = colors.onAccent,
+                    text = "+${steps[1]}ml",
+                    bg = colors.waterSoft,
+                    fg = colors.water,
                     modifier = Modifier.weight(1f),
                 )
                 PreviewWaterChip(
-                    text = "+${steps[2]}",
-                    bg = colors.surfaceMuted,
-                    fg = colors.textPrimary,
+                    text = "+${steps[2]}ml",
+                    bg = colors.waterSoft,
+                    fg = colors.water,
                     modifier = Modifier.weight(1f),
                 )
             }

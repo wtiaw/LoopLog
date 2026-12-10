@@ -599,41 +599,41 @@ struct WaterCardView {
         })
 
         Row({ space: 6 }) {
-          Text(`+${this.step0}`)
+          Text(`+${this.step0}ml`)
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .fontSize(12)
             .fontWeight(FontWeight.Bold)
-            .fontColor(this.getPalette().water)
+            .fontColor(this.isGoalReached() ? this.getPalette().habit : this.getPalette().water)
             .padding({ top: 7, bottom: 7 })
             .borderRadius(999)
-            .backgroundColor(this.getPalette().waterSoft)
+            .backgroundColor(this.isGoalReached() ? this.getPalette().habitSoft : this.getPalette().waterSoft)
             .onClick((): void => {
               this.onAddWater(this.step0);
             })
 
-          Text(`+${this.step1} ml`)
+          Text(`+${this.step1}ml`)
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .fontSize(12)
             .fontWeight(FontWeight.Bold)
-            .fontColor(this.getPalette().onAccent)
+            .fontColor(this.isGoalReached() ? this.getPalette().habit : this.getPalette().water)
             .padding({ top: 7, bottom: 7 })
             .borderRadius(999)
-            .backgroundColor(this.getPalette().water)
+            .backgroundColor(this.isGoalReached() ? this.getPalette().habitSoft : this.getPalette().waterSoft)
             .onClick((): void => {
               this.onAddWater(this.step1);
             })
 
-          Text(`+${this.step2}`)
+          Text(`+${this.step2}ml`)
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .fontSize(12)
             .fontWeight(FontWeight.Bold)
-            .fontColor(this.getPalette().textPrimary)
+            .fontColor(this.isGoalReached() ? this.getPalette().habit : this.getPalette().water)
             .padding({ top: 7, bottom: 7 })
             .borderRadius(999)
-            .backgroundColor(this.getPalette().surfaceMuted)
+            .backgroundColor(this.isGoalReached() ? this.getPalette().habitSoft : this.getPalette().waterSoft)
             .onClick((): void => {
               this.onAddWater(this.step2);
             })
