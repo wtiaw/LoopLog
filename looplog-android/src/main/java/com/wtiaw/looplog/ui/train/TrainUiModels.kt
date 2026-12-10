@@ -148,6 +148,7 @@ data class LiveExerciseUi(
     val targetVolumeKg: Double = 0.0,
     val progressionHint: String? = null,
     val isDeload: Boolean = false,
+    val muscleGroup: MuscleGroup? = null,
 )
 
 @Immutable
@@ -202,6 +203,7 @@ data class LiveWorkoutCallbacks(
     ) -> Unit = { _, _, _, _, _, _ -> },
     val onAddSet: (sessionExerciseId: String) -> Unit = {},
     val onAddExercise: (exerciseId: String) -> Unit = {},
+    val onReplaceExercise: (sessionExerciseId: String, newExerciseId: String) -> Unit = { _, _ -> },
     val onAdjustRest: (deltaSec: Int) -> Unit = {},
     val onSkipRest: () -> Unit = {},
     val onFinishWorkout: (saveAsTemplateName: String?) -> Unit = {},

@@ -640,6 +640,7 @@ fun CreateTemplateSheet(
         mutableStateOf(initialTemplate == null && selectedDrafts.isEmpty())
     }
     var confirmDelete by remember(initialTemplate) { mutableStateOf(false) }
+    var swappingDraftIndex by remember(initialTemplate) { mutableStateOf<Int?>(null) }
 
     val filteredExercises = remember(exercises, filterGroup) {
         if (filterGroup == null) {
@@ -797,7 +798,11 @@ fun CreateTemplateSheet(
                             onUpdate = { updated ->
                                 selectedDrafts[index] = updated
                             },
+                            onSwap = {
+                                swappingDraftIndex = index
+                            },
                             onRemove = {
+                                swappingDraftIndex = null
                                 selectedDrafts.removeAt(index)
                             },
                         )
@@ -973,6 +978,31 @@ fun CreateTemplateSheet(
             Spacer(modifier = Modifier.height(6.dp))
         }
     }
+
+    swappingDraftIndex?.let { swapIdx ->
+        val targetDraft = selectedDrafts.getOrNull(swapIdx)
+        if (targetDraft != null) {
+            val itemMuscleGroup = exerciseById[targetDraft.exerciseId]?.muscleGroup
+                ?: MuscleGroup.entries.firstOrNull { it.toMuscleLabel() == targetDraft.muscleLabel }
+            ExercisePickerSheet(
+                exercises = exercises,
+                title = "替换动作",
+                preferredMuscleGroup = itemMuscleGroup,
+                excludeExerciseId = targetDraft.exerciseId,
+                onSelectExercise = { newExerciseId ->
+                    val newExercise = exerciseById[newExerciseId] ?: return@ExercisePickerSheet
+                    selectedDrafts[swapIdx] = targetDraft.copy(
+                        exerciseId = newExercise.id,
+                        exerciseName = newExercise.name,
+                        muscleLabel = newExercise.muscleLabel,
+                    )
+                },
+                onDismiss = { swappingDraftIndex = null },
+            )
+        } else {
+            swappingDraftIndex = null
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -981,6 +1011,7 @@ private fun TemplateExercisePrescriptionCard(
     index: Int,
     draft: TemplateExerciseDraft,
     onUpdate: (TemplateExerciseDraft) -> Unit,
+    onSwap: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
@@ -1051,6 +1082,14 @@ private fun TemplateExercisePrescriptionCard(
                         maxLines = 1,
                     )
                 }
+                LoopLogPillButton(
+                    text = "替换",
+                    onClick = onSwap,
+                    style = LoopLogButtonStyle.SOFT_OUTLINED,
+                    accentColor = colors.workout,
+                    softAccentColor = colors.workoutSoft,
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                )
                 Box(
                     modifier = Modifier
                         .size(24.dp)
@@ -1688,7 +1727,7 @@ fun WorkoutHistoryDetailSheet(
 }
 
 /**
- * Exercise picker sheet used inside [LiveWorkoutScreen] when adding an extra exercise.
+ * Exercise picker sheet used when adding or swapping an exercise in live workouts or templates.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1696,14 +1735,35 @@ fun ExercisePickerSheet(
     exercises: List<ExerciseItemUi>,
     onSelectExercise: (exerciseId: String) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "添加动作",
+    preferredMuscleGroup: MuscleGroup? = null,
+    excludeExerciseId: String? = null,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedGroup by remember { mutableStateOf<MuscleGroup?>(null) }
 
-    val filtered = remember(exercises, selectedGroup) {
-        if (selectedGroup == null) exercises else exercises.filter { it.muscleGroup == selectedGroup }
+    val baseExercises = remember(exercises, excludeExerciseId) {
+        if (excludeExerciseId == null) exercises else exercises.filterNot { it.id == excludeExerciseId }
+    }
+    val hasPreferredMatches = remember(baseExercises, preferredMuscleGroup) {
+        preferredMuscleGroup != null && baseExercises.any { it.muscleGroup == preferredMuscleGroup }
+    }
+    var selectedGroup by remember(preferredMuscleGroup, hasPreferredMatches) {
+        mutableStateOf(if (hasPreferredMatches) preferredMuscleGroup else null)
+    }
+
+    val filtered = remember(baseExercises, selectedGroup, preferredMuscleGroup) {
+        val matching = if (selectedGroup == null) {
+            baseExercises
+        } else {
+            baseExercises.filter { it.muscleGroup == selectedGroup }
+        }
+        if (preferredMuscleGroup == null) {
+            matching
+        } else {
+            matching.sortedBy { if (it.muscleGroup == preferredMuscleGroup) 0 else 1 }
+        }
     }
 
     ModalBottomSheet(
@@ -1725,9 +1785,14 @@ fun ExercisePickerSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "添加动作",
+                    text = title,
                     style = typography.titleSm,
                     color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                 )
                 LoopLogPillButton(
                     text = "取消",
@@ -1749,48 +1814,85 @@ fun ExercisePickerSheet(
                     .heightIn(max = 360.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(
-                    items = filtered,
-                    key = { it.id },
-                ) { exercise ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.canvas)
-                            .clickable(role = Role.Button) {
-                                onSelectExercise(exercise.id)
-                                onDismiss()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                if (filtered.isEmpty()) {
+                    item(key = "picker_empty") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.canvas)
+                                .padding(horizontal = 14.dp, vertical = 16.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = exercise.name,
-                                style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = exercise.muscleLabel,
-                                style = typography.caption,
-                                color = colors.workout,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(colors.workoutSoft)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                text = "该肌群暂无其他可选动作，可切换「全部」查看",
+                                style = typography.label,
+                                color = colors.textSecondary,
                             )
                         }
-                        RestDurationBadge(
-                            restText = WorkoutLogic.formatRestDuration(exercise.restSec),
-                        )
+                    }
+                } else {
+                    items(
+                        items = filtered,
+                        key = { it.id },
+                    ) { exercise ->
+                        val isPreferredMatch = preferredMuscleGroup != null &&
+                            exercise.muscleGroup == preferredMuscleGroup
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.canvas)
+                                .clickable(role = Role.Button) {
+                                    onSelectExercise(exercise.id)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = exercise.name,
+                                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Text(
+                                    text = exercise.muscleLabel,
+                                    style = typography.caption,
+                                    color = colors.workout,
+                                    maxLines = 1,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(colors.workoutSoft)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                                if (isPreferredMatch) {
+                                    Text(
+                                        text = "同肌群推荐",
+                                        style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = colors.habit,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(colors.habitSoft)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            RestDurationBadge(
+                                restText = WorkoutLogic.formatRestDuration(exercise.restSec),
+                            )
+                        }
                     }
                 }
             }

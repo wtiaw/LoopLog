@@ -200,6 +200,53 @@ class WorkoutRepository internal constructor(
         insertSessionExercise(sessionId, exerciseId, nextOrder, completedSessionDetails())
     }
 
+    suspend fun replaceExerciseInSession(sessionExerciseId: String, newExerciseId: String): Unit = db.withTransaction {
+        val row = requireNotNull(dao.findSessionExercise(sessionExerciseId)) {
+            "Unknown session exercise $sessionExerciseId"
+        }
+        requireActiveSession(row.exercise.sessionId)
+        val newExercise = requireNotNull(dao.findExercise(newExerciseId)) {
+            "Unknown exercise $newExerciseId"
+        }
+        if (row.exercise.exerciseId == newExercise.id) return@withTransaction
+        dao.upsertSessionExercise(
+            row.exercise.copy(
+                exerciseId = newExercise.id,
+                muscleGroup = newExercise.muscleGroup,
+            ),
+        )
+        val prefill = WorkoutLogic.prefillFromLastSession(newExercise.id, completedSessionDetails())
+        val existingSets = row.sets.sortedBy { it.setIndex }
+        if (existingSets.isEmpty()) {
+            val prior = prefill.firstOrNull()
+            dao.upsertSet(
+                WorkoutSet(
+                    id = newId(),
+                    setIndex = 0,
+                    weightKg = prior?.weightKg ?: 0.0,
+                    reps = prior?.reps ?: 0,
+                    completed = false,
+                    durationSec = prior?.durationSec,
+                    distanceMeters = prior?.distanceMeters,
+                ).toEntity(row.exercise.id),
+            )
+        } else {
+            for ((index, set) in existingSets.withIndex()) {
+                if (set.completed) continue
+                val prior = prefill.getOrNull(index)
+                dao.upsertSet(
+                    set.copy(
+                        weightKg = prior?.weightKg ?: set.weightKg,
+                        reps = prior?.reps ?: set.reps,
+                        completed = false,
+                        durationSec = prior?.durationSec ?: set.durationSec,
+                        distanceMeters = prior?.distanceMeters ?: set.distanceMeters,
+                    ),
+                )
+            }
+        }
+    }
+
     suspend fun addSet(sessionExerciseId: String) = db.withTransaction {
         val row = requireNotNull(dao.findSessionExercise(sessionExerciseId)) { "Unknown session exercise $sessionExerciseId" }
         requireActiveSession(row.exercise.sessionId)

@@ -197,6 +197,17 @@ class TrainViewModel(
         }
     }
 
+    fun replaceExercise(
+        sessionExerciseId: String,
+        newExerciseId: String,
+        onMessage: (String) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            runCatching { workoutRepository.replaceExerciseInSession(sessionExerciseId, newExerciseId) }
+                .onFailure { onMessage("替换动作失败：${it.message}") }
+        }
+    }
+
     fun adjustRest(deltaSec: Int) {
         WorkoutRestTimerService.adjustTimer(appContext, deltaSec)
     }
@@ -645,17 +656,19 @@ class TrainViewModel(
             } else {
                 0.0
             }
+            val resolvedMuscleGroup = ex.muscleGroup ?: def?.muscleGroup
             LiveExerciseUi(
                 sessionExerciseId = ex.id,
                 exerciseId = ex.exerciseId,
                 name = def?.name ?: ex.exerciseId,
-                muscleLabel = (ex.muscleGroup ?: def?.muscleGroup ?: MuscleGroup.CHEST).toMuscleLabel(),
+                muscleLabel = (resolvedMuscleGroup ?: MuscleGroup.CHEST).toMuscleLabel(),
                 restSec = templateEx?.restSec ?: def?.defaultRestSec ?: 90,
                 sets = setsUi,
                 completedVolumeKg = completedVolumeKg,
                 targetVolumeKg = targetVolumeKg,
                 progressionHint = if (templateEx != null) rec?.reasonText?.takeIf { it.isNotBlank() } else null,
                 isDeload = rec?.isDeload ?: false,
+                muscleGroup = resolvedMuscleGroup,
             )
         }
 

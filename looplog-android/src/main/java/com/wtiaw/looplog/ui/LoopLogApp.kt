@@ -340,6 +340,7 @@ fun LoopLogApp(
                 },
                 onAddSet = { seId -> trainViewModel.addSet(seId, showMsg) },
                 onAddExercise = { exId -> trainViewModel.addExercise(exId, showMsg) },
+                onReplaceExercise = { seId, newExId -> trainViewModel.replaceExercise(seId, newExId, showMsg) },
                 onAdjustRest = { delta -> trainViewModel.adjustRest(delta) },
                 onSkipRest = { trainViewModel.skipRest() },
                 onFinishWorkout = { saveName -> trainViewModel.finishWorkout(saveName, showMsg) },

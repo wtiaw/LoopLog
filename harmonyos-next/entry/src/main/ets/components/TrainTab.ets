@@ -84,6 +84,16 @@ interface TemplateExerciseDraft {
   targetPercent1Rm: number;
   isCustomSetsExpanded: boolean;
   customSets: PrescribedSetDraft[];
+  originalPrescription?: TemplateExerciseModel;
+  wasReplaced?: boolean;
+}
+
+interface ExerciseSwapTarget {
+  mode: 'LIVE_SWAP' | 'TEMPLATE_SWAP';
+  index: number;
+  exerciseName: string;
+  preferredMuscleGroup?: MuscleGroup;
+  excludeExerciseId?: string;
 }
 
 interface StrategyOption {
@@ -247,7 +257,7 @@ function computeDraftVolumeKg(draft: TemplateExerciseDraft): number {
   return w * r * s;
 }
 
-function draftToTemplateExercise(draft: TemplateExerciseDraft): TemplateExerciseModel {
+function readTemplateExerciseDraft(draft: TemplateExerciseDraft): TemplateExerciseModel {
   const parsedW: number = parseFloat(draft.weightText);
   const safeW: number = Number.isFinite(parsedW) && parsedW >= 0 ? parsedW : 0;
   const parsedR: number = parseInt(draft.repsText, 10);
@@ -343,7 +353,41 @@ function templateExerciseToDraft(
     targetPercent1Rm: item.targetPercent1Rm ?? 0.80,
     isCustomSetsExpanded: false,
     customSets: customSets,
+    originalPrescription: item,
   };
+}
+
+function draftToTemplateExercise(draft: TemplateExerciseDraft): TemplateExerciseModel {
+  const model: TemplateExerciseModel = readTemplateExerciseDraft(draft);
+  const original: TemplateExerciseModel | undefined = draft.originalPrescription;
+  if (!draft.wasReplaced || original === undefined) {
+    return model;
+  }
+
+  // Keep stored prescription values where the corresponding editor values have not changed.
+  const baseline: TemplateExerciseDraft = templateExerciseToDraft(original, draft.key, '', '');
+  const baselineModel: TemplateExerciseModel = readTemplateExerciseDraft(baseline);
+  const keepsCustomSets: boolean = draft.customSets.length === baseline.customSets.length &&
+    draft.customSets.every((set: PrescribedSetDraft, index: number): boolean =>
+      set.weightText === baseline.customSets[index].weightText && set.repsText === baseline.customSets[index].repsText);
+  model.targetSets = model.targetSets === baselineModel.targetSets ? original.targetSets : model.targetSets;
+  model.targetReps = model.targetReps === baselineModel.targetReps ? original.targetReps : model.targetReps;
+  model.targetWeightKg = model.targetWeightKg === baselineModel.targetWeightKg
+    ? original.targetWeightKg
+    : model.targetWeightKg;
+  model.restSec = model.restSec === baselineModel.restSec ? original.restSec : model.restSec;
+  model.incrementStepKg = model.incrementStepKg === baselineModel.incrementStepKg
+    ? original.incrementStepKg
+    : model.incrementStepKg;
+  if (model.progressionStrategy === baselineModel.progressionStrategy) {
+    model.repRangeMin = model.repRangeMin === baselineModel.repRangeMin ? original.repRangeMin : model.repRangeMin;
+    model.repRangeMax = model.repRangeMax === baselineModel.repRangeMax ? original.repRangeMax : model.repRangeMax;
+    model.targetPercent1Rm = model.targetPercent1Rm === baselineModel.targetPercent1Rm
+      ? original.targetPercent1Rm
+      : model.targetPercent1Rm;
+  }
+  model.prescribedSets = keepsCustomSets ? original.prescribedSets : model.prescribedSets;
+  return model;
 }
 
 @Component
@@ -599,6 +643,7 @@ struct TemplateExerciseEditorCard {
   @Prop isDark: boolean = false;
   onUpdate: (updated: TemplateExerciseDraft) => void = (): void => {};
   onRemove: () => void = (): void => {};
+  onReplace: () => void = (): void => {};
 
   @State weightText: string = '';
   @State repsText: string = '8';
@@ -642,6 +687,8 @@ struct TemplateExerciseEditorCard {
       targetPercent1Rm: targetPercent1Rm,
       isCustomSetsExpanded: isCustomSetsExpanded,
       customSets: customSets,
+      originalPrescription: this.draft.originalPrescription,
+      wasReplaced: this.draft.wasReplaced,
     });
   }
 
@@ -816,6 +863,18 @@ struct TemplateExerciseEditorCard {
             .padding({ left: 8, right: 8, top: 3, bottom: 3 })
             .borderRadius(999)
             .backgroundColor(this.getSingleVolumeKg() > 0 ? this.getPalette().workoutSoft : this.getPalette().surfaceMuted)
+
+          Button('替换')
+            .height(28)
+            .fontSize(11)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.getPalette().workout)
+            .padding({ left: 9, right: 9 })
+            .borderRadius(999)
+            .backgroundColor(this.getPalette().workoutSoft)
+            .onClick((): void => {
+              this.onReplace();
+            })
 
           Stack({ alignContent: Alignment.Center }) {
             Text('×')
@@ -1279,11 +1338,14 @@ export struct TrainTab {
   @State restRemainingSec: number = 0;
   @State restTotalSec: number = 90;
   @State restExerciseName: string = '';
-  @State showLiveExercisePicker: boolean = false;
-  @State livePickerFilterGroup: MuscleGroup | undefined = undefined;
   @State showLiveSummarySheet: boolean = false;
   @State summarySaveTemplateName: string = '';
   @State summaryConfirmDiscard: boolean = false;
+
+  @State showExercisePicker: boolean = false;
+  @State exercisePickerFilterGroup: MuscleGroup | undefined = undefined;
+  @State exercisePickerQuery: string = '';
+  @State exerciseSwapTarget: ExerciseSwapTarget | undefined = undefined;
 
   private tickTimerId: number = -1;
 
@@ -1570,6 +1632,50 @@ export struct TrainTab {
       templateId: this.activeSession.templateId,
       startedAtMs: this.activeSession.startedAtMs,
       finishedAtMs: this.activeSession.finishedAtMs,
+      exercises: nextExercises,
+    };
+  }
+
+  private replaceLiveExercise(target: ExerciseSwapTarget, replacement: ExerciseModel): void {
+    const session: WorkoutSessionModel | undefined = this.activeSession;
+    const current: WorkoutExerciseLogModel | undefined = session?.exercises[target.index];
+    if (session === undefined || current === undefined || current.exerciseId !== target.excludeExerciseId) {
+      return;
+    }
+
+    const history: PreviousSet[] = WorkoutLogic.prefillFromLastSession(replacement.id, this.getSortedCompletedSessions());
+    const nextSets: WorkoutSetModel[] = current.sets.map((set: WorkoutSetModel, index: number): WorkoutSetModel => {
+      if (set.completed) {
+        return set;
+      }
+      const previous: PreviousSet | undefined = history.find((item: PreviousSet): boolean => item.setIndex === index);
+      return {
+        id: set.id,
+        weightKg: previous?.weightKg ?? 0,
+        reps: previous?.reps ?? 0,
+        completed: false,
+        prevText: previous !== undefined && previous.reps > 0
+          ? `${formatCompactKg(previous.weightKg) || '0'} × ${previous.reps}`
+          : '—',
+      };
+    });
+    const nextExercises: WorkoutExerciseLogModel[] = session.exercises.slice();
+    nextExercises[target.index] = {
+      exerciseId: replacement.id,
+      exerciseName: replacement.name,
+      restSec: replacement.defaultRestSec,
+      sets: nextSets,
+    };
+    const nextHints: (ProgressionRecommendationModel | undefined)[] = this.liveExerciseHints.slice();
+    nextHints[target.index] = undefined;
+    this.liveExerciseHints = nextHints;
+    this.activeSession = {
+      id: session.id,
+      title: session.title,
+      splitShort: session.splitShort,
+      templateId: session.templateId,
+      startedAtMs: session.startedAtMs,
+      finishedAtMs: session.finishedAtMs,
       exercises: nextExercises,
     };
   }
@@ -2141,6 +2247,62 @@ export struct TrainTab {
     return this.snapshot.exercises.filter((e: ExerciseModel): boolean => e.muscleGroup === group);
   }
 
+  private openExercisePicker(target?: ExerciseSwapTarget): void {
+    this.exerciseSwapTarget = target;
+    this.exercisePickerFilterGroup = undefined;
+    this.exercisePickerQuery = '';
+    this.showExercisePicker = true;
+  }
+
+  private openExerciseSwap(mode: 'LIVE_SWAP' | 'TEMPLATE_SWAP', index: number, exerciseId: string, name: string): void {
+    this.openExercisePicker({
+      mode: mode,
+      index: index,
+      exerciseName: name,
+      preferredMuscleGroup: this.findExerciseById(exerciseId)?.muscleGroup,
+      excludeExerciseId: exerciseId,
+    });
+  }
+
+  private getExercisePickerTitle(): string {
+    const target: ExerciseSwapTarget | undefined = this.exerciseSwapTarget;
+    if (target === undefined) {
+      return '添加动作';
+    }
+    return target.exerciseName.length > 0 ? `替换动作 · ${target.exerciseName}` : '替换动作';
+  }
+
+  private getExercisePickerResults(): ExerciseModel[] {
+    const target: ExerciseSwapTarget | undefined = this.exerciseSwapTarget;
+    const query: string = this.exercisePickerQuery.trim().toLowerCase();
+    const matches: ExerciseModel[] = this.getFilteredExercises(this.exercisePickerFilterGroup).filter(
+      (exercise: ExerciseModel): boolean => exercise.id !== target?.excludeExerciseId &&
+        (target?.mode !== 'TEMPLATE_SWAP' || !this.isExerciseInDrafts(exercise.id)) &&
+        exercise.name.toLowerCase().includes(query),
+    );
+    const preferred: MuscleGroup | undefined = target?.preferredMuscleGroup;
+    if (preferred !== undefined) {
+      matches.sort((left: ExerciseModel, right: ExerciseModel): number =>
+        Number(right.muscleGroup === preferred) - Number(left.muscleGroup === preferred));
+    }
+    return matches;
+  }
+
+  private selectExerciseFromPicker(exercise: ExerciseModel): void {
+    const target: ExerciseSwapTarget | undefined = this.exerciseSwapTarget;
+    if (exercise.id === target?.excludeExerciseId) {
+      return;
+    }
+    if (target?.mode === 'TEMPLATE_SWAP') {
+      this.replaceTemplateExercise(target, exercise);
+    } else if (target?.mode === 'LIVE_SWAP') {
+      this.replaceLiveExercise(target, exercise);
+    } else {
+      this.addExerciseToLiveSession(exercise);
+    }
+    this.showExercisePicker = false;
+  }
+
   private openCreateTemplateSheet(existing?: WorkoutTemplateModel): void {
     this.tplConfirmDelete = false;
     this.tplFilterGroup = undefined;
@@ -2237,6 +2399,31 @@ export struct TrainTab {
     const next: TemplateExerciseDraft[] = this.tplDrafts.slice();
     next[index] = updated;
     this.tplDrafts = next;
+  }
+
+  private replaceTemplateExercise(target: ExerciseSwapTarget, replacement: ExerciseModel): void {
+    const draft: TemplateExerciseDraft | undefined = this.tplDrafts[target.index];
+    if (draft === undefined || draft.exerciseId !== target.excludeExerciseId || this.isExerciseInDrafts(replacement.id)) {
+      return;
+    }
+    this.updateTemplateDraftAt(target.index, {
+      key: draft.key,
+      exerciseId: replacement.id,
+      exerciseName: replacement.name,
+      muscleLabel: muscleGroupLabel(replacement.muscleGroup),
+      weightText: draft.weightText,
+      repsText: draft.repsText,
+      setsText: draft.setsText,
+      restSecText: draft.restSecText,
+      progressionStrategy: draft.progressionStrategy,
+      incrementStepKg: draft.incrementStepKg,
+      repMaxText: draft.repMaxText,
+      targetPercent1Rm: draft.targetPercent1Rm,
+      isCustomSetsExpanded: draft.isCustomSetsExpanded,
+      customSets: draft.customSets,
+      originalPrescription: draft.originalPrescription,
+      wasReplaced: true,
+    });
   }
 
   private removeTemplateDraftAt(index: number): void {
@@ -2588,7 +2775,7 @@ export struct TrainTab {
 
   @Builder
   private buildMuscleFilterBar(
-    selected: MuscleGroup | undefined,
+    getSelected: () => MuscleGroup | undefined,
     p: WarmPalette,
     onSelect: (g: MuscleGroup | undefined) => void,
   ) {
@@ -2597,10 +2784,10 @@ export struct TrainTab {
         Text('全部')
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
-          .fontColor(selected === undefined ? p.onAccent : p.textPrimary)
+          .fontColor(getSelected() === undefined ? p.onAccent : p.textPrimary)
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
           .borderRadius(999)
-          .backgroundColor(selected === undefined ? p.workout : p.surfaceMuted)
+          .backgroundColor(getSelected() === undefined ? p.workout : p.surfaceMuted)
           .onClick((): void => {
             onSelect(undefined);
           })
@@ -2609,10 +2796,10 @@ export struct TrainTab {
           Text(muscleGroupLabel(g))
             .fontSize(12)
             .fontWeight(FontWeight.Bold)
-            .fontColor(selected === g ? p.onAccent : p.textPrimary)
+            .fontColor(getSelected() === g ? p.onAccent : p.textPrimary)
             .padding({ left: 12, right: 12, top: 6, bottom: 6 })
             .borderRadius(999)
-            .backgroundColor(selected === g ? p.workout : p.surfaceMuted)
+            .backgroundColor(getSelected() === g ? p.workout : p.surfaceMuted)
             .onClick((): void => {
               onSelect(g);
             })
@@ -3668,9 +3855,13 @@ export struct TrainTab {
       }
       .width('100%')
 
-      this.buildMuscleFilterBar(this.libFilterGroup, p, (g: MuscleGroup | undefined): void => {
-        this.libFilterGroup = g;
-      })
+      this.buildMuscleFilterBar(
+        (): MuscleGroup | undefined => this.libFilterGroup,
+        p,
+        (group: MuscleGroup | undefined): void => {
+          this.libFilterGroup = group;
+        },
+      )
 
       Scroll() {
         Column({ space: 8 }) {
@@ -3921,8 +4112,11 @@ export struct TrainTab {
                 onRemove: (): void => {
                   this.removeTemplateDraftAt(idx);
                 },
+                onReplace: (): void => {
+                  this.openExerciseSwap('TEMPLATE_SWAP', idx, draft.exerciseId, draft.exerciseName);
+                },
               })
-            }, (draft: TemplateExerciseDraft): string => draft.key)
+            }, (draft: TemplateExerciseDraft, idx: number): string => `${draft.key}_${draft.exerciseId}_${idx}`)
           }
 
           // Collapsible exercise picker toggle
@@ -3945,9 +4139,13 @@ export struct TrainTab {
           })
 
           if (this.tplPickerExpanded) {
-            this.buildMuscleFilterBar(this.tplFilterGroup, p, (g: MuscleGroup | undefined): void => {
-              this.tplFilterGroup = g;
-            })
+            this.buildMuscleFilterBar(
+              (): MuscleGroup | undefined => this.tplFilterGroup,
+              p,
+              (group: MuscleGroup | undefined): void => {
+                this.tplFilterGroup = group;
+              },
+            )
 
             ForEach(this.getFilteredExercises(this.tplFilterGroup), (ex: ExerciseModel): void => {
               Row() {
@@ -4120,14 +4318,16 @@ export struct TrainTab {
   }
 
   @Builder
-  private buildLiveExercisePickerSheet(p: WarmPalette) {
+  private buildExercisePickerSheet(p: WarmPalette) {
     Column({ space: 10 }) {
-      Row() {
-        Text('添加动作')
+      Row({ space: 8 }) {
+        Text(this.getExercisePickerTitle())
           .fontSize(17)
           .fontWeight(FontWeight.Bold)
           .fontColor(p.textPrimary)
-        Blank()
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
         Text('取消')
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
@@ -4136,35 +4336,61 @@ export struct TrainTab {
           .borderRadius(999)
           .backgroundColor(p.surfaceMuted)
           .onClick((): void => {
-            this.showLiveExercisePicker = false;
+            this.showExercisePicker = false;
           })
       }
       .width('100%')
 
-      this.buildMuscleFilterBar(this.livePickerFilterGroup, p, (g: MuscleGroup | undefined): void => {
-        this.livePickerFilterGroup = g;
-      })
+      if (this.exerciseSwapTarget !== undefined) {
+        TextInput({ text: this.exercisePickerQuery, placeholder: '搜索动作' })
+          .width('100%')
+          .height(40)
+          .fontSize(14)
+          .fontColor(p.textPrimary)
+          .placeholderColor(p.textMuted)
+          .borderRadius(WARM_INPUT_RADIUS)
+          .backgroundColor(p.canvas)
+          .onChange((query: string): void => {
+            this.exercisePickerQuery = query;
+          })
+      }
+
+      this.buildMuscleFilterBar(
+        (): MuscleGroup | undefined => this.exercisePickerFilterGroup,
+        p,
+        (group: MuscleGroup | undefined): void => {
+          this.exercisePickerFilterGroup = group;
+        },
+      )
 
       Scroll() {
         Column({ space: 8 }) {
-          ForEach(this.getFilteredExercises(this.livePickerFilterGroup), (ex: ExerciseModel): void => {
-            Row() {
-              Row({ space: 8 }) {
-                Text(ex.name)
-                  .fontSize(14)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(p.textPrimary)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text(muscleGroupLabel(ex.muscleGroup))
+          ForEach(this.getExercisePickerResults(), (ex: ExerciseModel): void => {
+            Row({ space: 8 }) {
+              Text(ex.name)
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(p.textPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1)
+
+              Text(muscleGroupLabel(ex.muscleGroup))
+                .fontSize(11)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(p.workout)
+                .padding({ left: 7, right: 7, top: 2, bottom: 2 })
+                .borderRadius(999)
+                .backgroundColor(p.workoutSoft)
+
+              if (ex.muscleGroup === this.exerciseSwapTarget?.preferredMuscleGroup) {
+                Text('同肌群')
                   .fontSize(11)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(p.workout)
+                  .fontColor(p.textSecondary)
                   .padding({ left: 7, right: 7, top: 2, bottom: 2 })
                   .borderRadius(999)
-                  .backgroundColor(p.workoutSoft)
+                  .backgroundColor(p.surfaceMuted)
               }
-              .layoutWeight(1)
 
               Text(formatRestDuration(ex.defaultRestSec))
                 .fontSize(11)
@@ -4175,10 +4401,18 @@ export struct TrainTab {
             .borderRadius(14)
             .backgroundColor(p.canvas)
             .onClick((): void => {
-              this.addExerciseToLiveSession(ex);
-              this.showLiveExercisePicker = false;
+              this.selectExerciseFromPicker(ex);
             })
           }, (ex: ExerciseModel): string => ex.id)
+
+          if (this.getExercisePickerResults().length === 0) {
+            Text('没有符合条件的动作')
+              .width('100%')
+              .padding({ top: 16, bottom: 16 })
+              .textAlign(TextAlign.Center)
+              .fontSize(13)
+              .fontColor(p.textSecondary)
+          }
         }
         .width('100%')
       }
@@ -4398,7 +4632,7 @@ export struct TrainTab {
   }
 
   @Builder
-  private buildLiveWorkoutOverlay(sess: WorkoutSessionModel, p: WarmPalette) {
+  private buildLiveWorkoutOverlay(p: WarmPalette) {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         // Live Top Bar
@@ -4417,7 +4651,7 @@ export struct TrainTab {
                 })
 
               Column({ space: 2 }) {
-                Text(sess.title)
+                Text(this.activeSession?.title ?? '')
                   .fontSize(16)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(p.textPrimary)
@@ -4508,10 +4742,10 @@ export struct TrainTab {
         .padding({ left: 16, right: 16, top: 10, bottom: 10 })
 
         List({ space: 12 }) {
-          ForEach(sess.exercises, (exLog: WorkoutExerciseLogModel, exIdx: number): void => {
+          ForEach(this.activeSession?.exercises ?? [], (exLog: WorkoutExerciseLogModel, exIdx: number): void => {
             ListItem() {
               Column({ space: 8 }) {
-                Row() {
+                Row({ space: 8 }) {
                   Row({ space: 7 }) {
                     Text(`${exIdx + 1}. ${exLog.exerciseName}`)
                       .fontSize(15)
@@ -4519,6 +4753,7 @@ export struct TrainTab {
                       .fontColor(p.textPrimary)
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .layoutWeight(1)
                     if (this.getExerciseMuscleLabel(exLog.exerciseId).length > 0) {
                       Text(this.getExerciseMuscleLabel(exLog.exerciseId))
                         .fontSize(11)
@@ -4534,6 +4769,18 @@ export struct TrainTab {
                   Text(formatRestDuration(exLog.restSec))
                     .fontSize(11)
                     .fontColor(p.textSecondary)
+
+                  Button('替换')
+                    .height(30)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(p.workout)
+                    .padding({ left: 10, right: 10 })
+                    .borderRadius(999)
+                    .backgroundColor(p.workoutSoft)
+                    .onClick((): void => {
+                      this.openExerciseSwap('LIVE_SWAP', exIdx, exLog.exerciseId, exLog.exerciseName);
+                    })
                 }
                 .width('100%')
 
@@ -4622,8 +4869,7 @@ export struct TrainTab {
               .backgroundColor(p.workoutSoft)
               .border({ width: 1.5, color: p.workout })
               .onClick((): void => {
-                this.livePickerFilterGroup = undefined;
-                this.showLiveExercisePicker = true;
+                this.openExercisePicker();
               })
           }
         }
@@ -4812,7 +5058,7 @@ export struct TrainTab {
 
       // Full-screen Live Workout Overlay
       if (this.isLiveOverlayOpen && this.activeSession !== undefined) {
-        this.buildLiveWorkoutOverlay(this.activeSession, this.getPalette())
+        this.buildLiveWorkoutOverlay(this.getPalette())
       }
 
       // Dedicated invisible bindSheet anchors
@@ -4859,7 +5105,7 @@ export struct TrainTab {
       Column()
         .width(0)
         .height(0)
-        .bindSheet($$this.showLiveExercisePicker, this.buildLiveExercisePickerSheet(this.getPalette()), {
+        .bindSheet($$this.showExercisePicker, this.buildExercisePickerSheet(this.getPalette()), {
           height: SheetSize.LARGE,
           dragBar: true,
           showClose: false,

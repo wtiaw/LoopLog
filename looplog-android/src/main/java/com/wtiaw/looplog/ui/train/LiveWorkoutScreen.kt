@@ -91,9 +91,10 @@ fun LiveWorkoutScreen(
 ) {
     val colors = LoopLogTheme.colors
     var showExercisePicker by remember { mutableStateOf(false) }
+    var replacingExercise by remember { mutableStateOf<LiveExerciseUi?>(null) }
     var showSummarySheet by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = !showExercisePicker && !showSummarySheet) {
+    BackHandler(enabled = !showExercisePicker && replacingExercise == null && !showSummarySheet) {
         callbacks.onCollapse()
     }
 
@@ -162,6 +163,7 @@ fun LiveWorkoutScreen(
                             )
                         },
                         onAddSet = { callbacks.onAddSet(exercise.sessionExerciseId) },
+                        onReplaceExercise = { replacingExercise = exercise },
                     )
                 }
 
@@ -209,6 +211,22 @@ fun LiveWorkoutScreen(
             exercises = availableExercises.ifEmpty { DefaultExerciseLibraryItems },
             onSelectExercise = { exerciseId -> callbacks.onAddExercise(exerciseId) },
             onDismiss = { showExercisePicker = false },
+        )
+    }
+
+    replacingExercise?.let { target ->
+        val exercises = availableExercises.ifEmpty { DefaultExerciseLibraryItems }
+        val resolvedGroup = target.muscleGroup
+            ?: exercises.firstOrNull { it.id == target.exerciseId }?.muscleGroup
+        ExercisePickerSheet(
+            exercises = exercises,
+            title = "替换动作 · ${target.name}",
+            preferredMuscleGroup = resolvedGroup,
+            excludeExerciseId = target.exerciseId,
+            onSelectExercise = { newExerciseId ->
+                callbacks.onReplaceExercise(target.sessionExerciseId, newExerciseId)
+            },
+            onDismiss = { replacingExercise = null },
         )
     }
 
@@ -402,6 +420,7 @@ private fun LiveExerciseCard(
         triggerRestSec: Int?,
     ) -> Unit,
     onAddSet: () -> Unit,
+    onReplaceExercise: () -> Unit,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
@@ -446,9 +465,22 @@ private fun LiveExerciseCard(
                         )
                     }
                 }
-                RestDurationBadge(
-                    restText = WorkoutLogic.formatRestDuration(exercise.restSec),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RestDurationBadge(
+                        restText = WorkoutLogic.formatRestDuration(exercise.restSec),
+                    )
+                    LoopLogPillButton(
+                        text = "替换",
+                        onClick = onReplaceExercise,
+                        style = LoopLogButtonStyle.SOFT_OUTLINED,
+                        accentColor = colors.workout,
+                        softAccentColor = colors.workoutSoft,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
             }
 
             // Live exercise volume pill + Progressive Overload recommendation banner
