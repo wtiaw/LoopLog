@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -74,6 +75,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wtiaw.looplog.ui.SummarySurface
+import com.wtiaw.looplog.ui.SummaryTone
+import kotlin.math.roundToInt
 import com.wtiaw.looplog.designsystem.CheckmarkAnimatedIcon
 import com.wtiaw.looplog.designsystem.DumbbellIcon
 import com.wtiaw.looplog.designsystem.HabitCheckIcon
@@ -162,6 +167,20 @@ fun HabitsHomeScreen(
                     onClick = { showCreateTypeSheet = true },
                     accentColor = colors.habit,
                     contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                )
+            }
+        }
+
+        // Pinned numerical widgets are already represented in the matrix.
+        val planned = visibleMatrixHabits.size +
+            listOfNotNull(state.waterCard, state.medCard?.takeIf { it.slots.isNotEmpty() }).size
+        if (planned > 0) {
+            item(key = "today_progress") {
+                val waterDone = state.waterCard?.let { it.targetMl > 0 && it.todayMl >= it.targetMl } == true
+                val medDone = state.medCard?.slots?.let { slots -> slots.isNotEmpty() && slots.all { it.done } } == true
+                DailyProgress(
+                    completed = visibleMatrixHabits.count { it.todayDone } + listOf(waterDone, medDone).count { it },
+                    total = planned,
                 )
             }
         }
@@ -419,6 +438,63 @@ private val WATER_BURST_PARTICLES = listOf(
     WaterBurstParticle(false, 0.85f, -0.45f, 25f, 2.6f, 0, true, 0.06f),
     WaterBurstParticle(false, 0.94f, -1.35f, 24f, 2.9f, 2, false, 0.09f),
 )
+
+@Composable
+private fun DailyProgress(completed: Int, total: Int) {
+    val palette = LoopLogTheme.colors
+    val type = LoopLogTheme.typography
+    val accent = if (palette.isDark) SummaryTone.Mint.light else SummaryTone.Mint.ink
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(completed, total) {
+        progress.animateTo(completed.toFloat() / total, tween(560, easing = LinearOutSlowInEasing))
+    }
+    SummarySurface(SummaryTone.Mint) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("今日进度", style = type.label, color = palette.textPrimary)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    AnimatedContent(
+                        targetState = completed,
+                        label = "CompletedCount",
+                        transitionSpec = {
+                            val direction = if (targetState > initialState) 1 else -1
+                            (slideInVertically { it * direction / 2 } + fadeIn()) togetherWith
+                                (slideOutVertically { -it * direction / 2 } + fadeOut())
+                        },
+                    ) {
+                        Text(
+                            it.toString(), color = palette.textPrimary,
+                            style = type.numericDisplay.copy(fontSize = 36.sp, lineHeight = 42.sp),
+                        )
+                    }
+                    Text(
+                        " / $total 项", style = type.label, color = palette.textPrimary,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                Text(
+                    if (completed == total) "今天全部完成" else "今日已打卡 $completed 项",
+                    style = type.caption, color = accent,
+                )
+            }
+            Box(Modifier.size(90.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+                    val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(Color.White.copy(alpha = if (palette.isDark) .14f else .58f), style = stroke)
+                    drawArc(accent, -90f, 360f * progress.value, false, style = stroke)
+                }
+                Text(
+                    "${(completed * 100f / total).roundToInt()}%",
+                    style = type.numericDisplay.copy(fontSize = 19.sp, lineHeight = 23.sp),
+                    color = accent,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun WaterWidgetCard(

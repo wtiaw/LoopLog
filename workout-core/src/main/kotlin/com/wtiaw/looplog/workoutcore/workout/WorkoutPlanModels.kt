@@ -27,7 +27,13 @@ data class WorkoutPlan(
     val slots: List<WorkoutPlanSlot>,
     val isCustom: Boolean = false,
     val postponedDatesIso: List<String> = emptyList(),
+    val adjustments: List<WorkoutAdjustment> = emptyList(),
+    val followProgress: Boolean = false,
+    val progressSinceIso: String? = null,
 )
+
+/** A null slot key acknowledges a skipped workout without changing any later dates. */
+data class WorkoutAdjustment(val sourceIso: String, val targetIso: String, val slotKey: Int?)
 
 enum class ScheduleDayStatus {
     COMPLETED,
@@ -46,6 +52,7 @@ data class ResolvedScheduleDay(
     val templateId: String?,
     val shortLabel: String,
     val status: ScheduleDayStatus,
+    val slotKey: Int? = null,
 )
 
 data class ActivePlanScheduleSnapshot(
@@ -56,4 +63,6 @@ data class ActivePlanScheduleSnapshot(
     /** The first uncompleted workout from today onward, including beyond the visible week. */
     val nextWorkoutTemplateId: String?,
     val nextWorkoutLabel: String?,
+    val missed: ResolvedScheduleDay? = null,
+    val tomorrow: ResolvedScheduleDay? = null,
 )

@@ -6,7 +6,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -238,18 +241,18 @@ fun LoopLogApp(
                 NavTabItem(
                     id = "habits",
                     label = "习惯",
-                    activeColor = colors.habit,
-                    pillColor = colors.habitSoft,
-                ) { _, tint -> HabitCheckIcon(size = 18.dp, tint = tint) },
+                    activeColor = colors.textPrimary,
+                    pillColor = if (darkTheme) SummaryTone.Mint.dark else SummaryTone.Mint.light,
+                ) { _, tint -> HabitCheckIcon(size = 22.dp, tint = tint) },
             )
             if (settings.modules.trainEnabled) {
                 add(
                     NavTabItem(
                         id = "train",
                         label = "训记",
-                        activeColor = colors.workout,
-                        pillColor = colors.workoutSoft,
-                    ) { _, tint -> DumbbellIcon(size = 18.dp, tint = tint) },
+                        activeColor = colors.textPrimary,
+                        pillColor = if (darkTheme) SummaryTone.Peach.dark else SummaryTone.Peach.light,
+                    ) { _, tint -> DumbbellIcon(size = 22.dp, tint = tint) },
                 )
             }
             if (settings.modules.bodyEnabled) {
@@ -257,22 +260,22 @@ fun LoopLogApp(
                     NavTabItem(
                         id = "body",
                         label = "身体",
-                        activeColor = colors.habit,
-                        pillColor = colors.habitSoft,
-                    ) { _, tint -> BodyTrendIcon(size = 18.dp, tint = tint) },
+                        activeColor = colors.textPrimary,
+                        pillColor = if (darkTheme) SummaryTone.Lilac.dark else SummaryTone.Lilac.light,
+                    ) { _, tint -> BodyTrendIcon(size = 22.dp, tint = tint) },
                 )
             }
             add(
                 NavTabItem(
                     id = "track",
                     label = "轨迹",
-                    activeColor = colors.habit,
-                    pillColor = colors.habitSoft,
+                    activeColor = colors.textPrimary,
+                    pillColor = if (darkTheme) SummaryTone.Honey.dark else SummaryTone.Honey.light,
                 ) { _, tint ->
                     TrackCalendarDotsIcon(
                         showTrainDot = settings.modules.trainEnabled,
                         showBodyDot = settings.modules.bodyEnabled,
-                        size = 18.dp,
+                        size = 22.dp,
                         tint = tint,
                     )
                 },
@@ -326,7 +329,12 @@ fun LoopLogApp(
                 },
                 onActivateBuiltInPlan = { planId -> trainViewModel.activateBuiltInPlan(planId, showMsg) },
                 onSaveCustomPlan = { plan -> trainViewModel.saveCustomPlan(plan, showMsg) },
+                onSaveGuidedPlan = { bundle -> trainViewModel.saveGuidedPlan(bundle, showMsg) },
                 onPostponeToday = { trainViewModel.postponeToday(showMsg) },
+                onMakeUpMissed = { trainViewModel.adjustMissed(true, showMsg) },
+                onSkipMissed = { trainViewModel.adjustMissed(false, showMsg) },
+                onUndoAdjustment = { trainViewModel.undoAdjustment(showMsg) },
+                onFollowProgress = { enabled -> trainViewModel.followProgress(enabled, showMsg) },
                 onUndoPostponeToday = { trainViewModel.undoPostponeToday(showMsg) },
                 onClearActivePlan = { trainViewModel.clearActivePlan(showMsg) },
             )
@@ -397,9 +405,16 @@ fun LoopLogApp(
                 .background(colors.canvas)
                 .statusBarsPadding(),
         ) {
-            Crossfade(
+            AnimatedContent(
                 targetState = selectedTabId,
-                label = "LoopLogTabCrossfade",
+                label = "LoopLogTabSlide",
+                transitionSpec = {
+                    val source = visibleTabs.indexOfFirst { it.id == initialState }
+                    val target = visibleTabs.indexOfFirst { it.id == targetState }
+                    val direction = if (target > source) 1 else -1
+                    (slideInHorizontally(tween(270)) { direction * it / 12 } +
+                        fadeIn(tween(210))) togetherWith fadeOut(tween(130))
+                },
                 modifier = Modifier.fillMaxSize(),
             ) { tabId ->
                 when (tabId) {
@@ -445,6 +460,7 @@ fun LoopLogApp(
                 ) {
                     LoopLogFloatingBottomBar(
                         tabs = visibleTabs,
+                        height = 68.dp,
                         selectedTabId = selectedTabId,
                         onTabSelected = { selectedTabId = it.id },
                     )

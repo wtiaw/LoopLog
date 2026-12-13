@@ -70,6 +70,7 @@ import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.StopwatchIcon
 import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanSeeds
+import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanBundle
 import com.wtiaw.looplog.workoutcore.workout.MuscleGroup
 import com.wtiaw.looplog.workoutcore.workout.PlanScheduleMode
 import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
@@ -2150,6 +2151,8 @@ private val WEEKDAY_SHORT_LABELS = listOf("一", "二", "三", "四", "五", "�
 @Composable
 fun WorkoutPlanSheet(
     activePlanId: String?,
+    sourcePlan: WorkoutPlan?,
+    onSaveGuidedPlan: (BuiltInPlanBundle) -> Unit,
     templates: List<TrainTemplateUi>,
     onActivateBuiltInPlan: (planId: String) -> Unit,
     onSaveCustomPlan: (WorkoutPlan) -> Unit,
@@ -2160,20 +2163,25 @@ fun WorkoutPlanSheet(
     val typography = LoopLogTheme.typography
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(if (sourcePlan == null) 0 else 2) }
     var confirmClearPlan by remember { mutableStateOf(false) }
 
     // Custom schedule state
-    var customPlanName by remember { mutableStateOf("我的自定义计划") }
-    var customMode by remember { mutableStateOf(PlanScheduleMode.FIXED_WEEKLY) }
+    var customPlanName by remember { mutableStateOf(sourcePlan?.name ?: "我的自定义计划") }
+    var customMode by remember { mutableStateOf(sourcePlan?.scheduleMode ?: PlanScheduleMode.FIXED_WEEKLY) }
     val weeklyTemplateIds = remember {
         mutableStateListOf<String?>().apply {
-            repeat(7) { add(null) }
+            repeat(7) { day ->
+                add(sourcePlan?.takeIf { it.scheduleMode == PlanScheduleMode.FIXED_WEEKLY }
+                    ?.slots?.find { it.dayKey == day + 1 }?.templateId)
+            }
         }
     }
     val cycleTemplateIds = remember {
         mutableStateListOf<String?>().apply {
-            if (templates.isNotEmpty()) {
+            if (sourcePlan?.scheduleMode == PlanScheduleMode.ROLLING_CYCLE) {
+                addAll(sourcePlan.slots.sortedBy { it.dayKey }.map { it.templateId })
+            } else if (templates.isNotEmpty()) {
                 add(templates.first().id)
                 add(null)
             } else {
@@ -2219,7 +2227,6 @@ fun WorkoutPlanSheet(
                 )
             }
 
-            // Segmented 2-tab switcher
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2228,7 +2235,7 @@ fun WorkoutPlanSheet(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf("科学计划", "自定义排期").forEachIndexed { index, title ->
+                listOf("帮我排", "内置计划", "自定义排期").forEachIndexed { index, title ->
                     val isSelected = selectedTab == index
                     Box(
                         modifier = Modifier
@@ -2249,6 +2256,11 @@ fun WorkoutPlanSheet(
             }
 
             if (selectedTab == 0) {
+                GuidedPlanForm(replacing = sourcePlan != null) {
+                    onSaveGuidedPlan(it)
+                    onDismiss()
+                }
+            } else if (selectedTab == 1) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2623,9 +2635,12 @@ fun WorkoutPlanSheet(
                                 cadenceBadge = badge,
                                 scienceSummary = summary,
                                 scheduleMode = customMode,
-                                startDateIso = LocalDate.now().toString(),
+                                startDateIso = sourcePlan?.takeIf { it.scheduleMode == customMode }
+                                    ?.startDateIso?.takeIf { it.isNotBlank() } ?: LocalDate.now().toString(),
                                 slots = slots,
                                 isCustom = true,
+                                followProgress = sourcePlan?.followProgress == true &&
+                                    customMode == PlanScheduleMode.ROLLING_CYCLE,
                             ),
                         )
                         onDismiss()

@@ -11,6 +11,7 @@ import com.wtiaw.looplog.workoutcore.bridge.HabitWorkoutBridge
 import com.wtiaw.looplog.workoutcore.bridge.HabitWorkoutLinkRule
 import com.wtiaw.looplog.workoutcore.workout.BuiltInExerciseSeeds
 import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanSeeds
+import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanBundle
 import com.wtiaw.looplog.workoutcore.workout.BuiltInTemplateSeeds
 import com.wtiaw.looplog.workoutcore.workout.Exercise
 import com.wtiaw.looplog.workoutcore.workout.ExerciseRecordType
@@ -52,6 +53,7 @@ data class WorkoutHubSnapshot(
     val muscleRecovery: Map<MuscleGroup, MuscleRecoveryStatus>,
     val activeSession: WorkoutSession?,
     val templateRecommendations: Map<String, Map<String, ProgressionRecommendation>> = emptyMap(),
+    val completedTemplatesByDate: Map<String, Set<String?>> = emptyMap(),
 )
 
 data class FinishSessionResult(
@@ -113,6 +115,18 @@ class WorkoutRepository internal constructor(
         return active
     }
 
+    suspend fun saveGuidedPlan(bundle: BuiltInPlanBundle, preferences: PreferencesRepository) {
+        db.withTransaction {
+            val missing = BuiltInExerciseSeeds.exercises.filter { dao.findExercise(it.id) == null }
+            if (missing.isNotEmpty()) dao.upsertExercises(missing.map(Exercise::toEntity))
+            // Reusing a plan must preserve edited templates, history and recorded weights.
+            for (template in bundle.templates) {
+                if (dao.findTemplate(template.id) == null) saveTemplate(template)
+            }
+        }
+        preferences.setActiveWorkoutPlan(bundle.plan)
+    }
+
     suspend fun saveCustomPlan(plan: WorkoutPlan, preferences: PreferencesRepository) {
         preferences.setActiveWorkoutPlan(plan)
     }
@@ -152,6 +166,13 @@ class WorkoutRepository internal constructor(
                 .atStartOfDay(clock.zone).toInstant().toEpochMilli()
             val weekly = completed.filter { checkNotNull(it.finishedAtEpochMs) in weekStart..now }
             val recent = completed.take(10)
+            // Progress-based cycles require the full history, not just the ten latest previews.
+            val completedByDate = mutableMapOf<String, MutableSet<String?>>()
+            for (session in completed) {
+                val day = Instant.ofEpochMilli(checkNotNull(session.finishedAtEpochMs))
+                    .atZone(clock.zone).toLocalDate().toString()
+                completedByDate.getOrPut(day) { mutableSetOf() }.add(session.templateId)
+            }
             WorkoutHubSnapshot(
                 exercises = exerciseRows.map { it.toDomain() },
                 templates = templates,
@@ -163,12 +184,16 @@ class WorkoutRepository internal constructor(
                 muscleRecovery = WorkoutLogic.estimateMuscleRecovery(completed, now),
                 activeSession = active?.toDomain(),
                 templateRecommendations = recommendations,
+                completedTemplatesByDate = completedByDate,
             )
         }.distinctUntilChanged()
     }
 
-    suspend fun startSessionFromTemplate(templateId: String): String = db.withTransaction {
-        dao.findInProgressSession()?.let { return@withTransaction it.session.id }
+    suspend fun startSessionFromTemplate(templateId: String, requireNew: Boolean = false): String = db.withTransaction {
+        dao.findInProgressSession()?.let {
+            check(!requireNew) { "已有训练进行中" }
+            return@withTransaction it.session.id
+        }
         val template = requireNotNull(dao.findTemplate(templateId)) { "Unknown template $templateId" }.toDomain()
         val session = WorkoutSession(newId(), template.name, clock.millis(), template.id, template.splitShort)
         dao.upsertSession(session.toEntity(0.0))

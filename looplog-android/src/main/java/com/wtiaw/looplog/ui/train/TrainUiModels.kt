@@ -7,6 +7,7 @@ import com.wtiaw.looplog.workoutcore.workout.MuscleRecoveryStatus
 import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
 import com.wtiaw.looplog.workoutcore.workout.ScheduleDayStatus
 import com.wtiaw.looplog.workoutcore.workout.WorkoutPlan
+import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanBundle
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToLong
@@ -110,6 +111,12 @@ data class ActivePlanUiModel(
     val todayExerciseCount: Int,
     val nextWorkoutTemplateId: String?,
     val nextWorkoutLabel: String?,
+    val sourcePlan: WorkoutPlan? = null,
+    val missedTemplateName: String? = null,
+    val missedDateIso: String? = null,
+    val makeupPreview: String? = null,
+    val adjustmentLabel: String? = null,
+    val followProgress: Boolean = false,
 )
 
 @Immutable
@@ -185,7 +192,12 @@ data class TrainCallbacks(
     val onCreateCustomExercise: (name: String, muscleGroup: MuscleGroup, restSec: Int) -> Unit = { _, _, _ -> },
     val onActivateBuiltInPlan: (planId: String) -> Unit = {},
     val onSaveCustomPlan: (plan: WorkoutPlan) -> Unit = {},
+    val onSaveGuidedPlan: (BuiltInPlanBundle) -> Unit = {},
     val onPostponeToday: () -> Unit = {},
+    val onMakeUpMissed: () -> Unit = {},
+    val onSkipMissed: () -> Unit = {},
+    val onUndoAdjustment: () -> Unit = {},
+    val onFollowProgress: (Boolean) -> Unit = {},
     val onUndoPostponeToday: () -> Unit = {},
     val onClearActivePlan: () -> Unit = {},
 )

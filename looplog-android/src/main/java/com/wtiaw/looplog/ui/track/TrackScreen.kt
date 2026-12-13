@@ -1,6 +1,13 @@
 package com.wtiaw.looplog.ui.track
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +63,8 @@ import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.SettingsGearIcon
 import com.wtiaw.looplog.designsystem.WaterDropIcon
+import com.wtiaw.looplog.ui.SummarySurface
+import com.wtiaw.looplog.ui.SummaryTone
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -147,13 +157,23 @@ fun TrackScreen(
 
         // Bottom Pure Read-Only Day Snapshot Card
         item(key = "track_snapshot_card") {
-            TrackDaySnapshotCard(
-                date = state.selectedDate,
-                dayCell = selectedDayCell,
-                trainEnabled = state.trainEnabled,
-                bodyEnabled = state.bodyEnabled,
-                onInspectItem = { inspectingItem = it },
-            )
+            AnimatedContent(
+                targetState = state.selectedDate to selectedDayCell,
+                contentKey = { it.first },
+                transitionSpec = {
+                    (fadeIn(tween(200)) + slideInVertically(tween(230)) { it / 10 }) togetherWith
+                        fadeOut(tween(100))
+                },
+                label = "TrackDaySnapshot",
+            ) { (date, cell) ->
+                TrackDaySnapshotCard(
+                    date = date,
+                    dayCell = cell,
+                    trainEnabled = state.trainEnabled,
+                    bodyEnabled = state.bodyEnabled,
+                    onInspectItem = { inspectingItem = it },
+                )
+            }
         }
     }
 
@@ -168,35 +188,26 @@ fun TrackScreen(
 
 @Composable
 private fun TrackMonthSummaryStrip(state: TrackScreenUiState) {
-    val colors = LoopLogTheme.colors
-    val typography = LoopLogTheme.typography
-
-    LoopLogCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-    ) {
+    SummarySurface(SummaryTone.Honey) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SummaryMetricColumn(
                 value = state.monthHabitRatePct?.let { "$it%" } ?: "--",
                 label = "本月习惯",
-                accentColor = colors.habit,
             )
             if (state.trainEnabled) {
                 SummaryMetricColumn(
                     value = state.monthWorkoutCount?.let { "$it 次" } ?: "0 次",
                     label = "本月训记",
-                    accentColor = colors.workout,
                 )
             }
             if (state.bodyEnabled) {
                 SummaryMetricColumn(
                     value = state.monthBodyCount?.let { "$it 次" } ?: "0 次",
                     label = "本月体测",
-                    accentColor = colors.med,
                 )
             }
         }
@@ -207,20 +218,19 @@ private fun TrackMonthSummaryStrip(state: TrackScreenUiState) {
 private fun SummaryMetricColumn(
     value: String,
     label: String,
-    accentColor: Color,
 ) {
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
-            style = typography.numericDisplay.copy(fontSize = 18.sp, lineHeight = 22.sp),
-            color = accentColor,
+            style = typography.numericDisplay.copy(fontSize = 22.sp, lineHeight = 30.sp),
+            color = colors.textPrimary,
         )
         Text(
             text = label,
             style = typography.caption,
-            color = colors.textSecondary,
+            color = colors.textPrimary,
         )
     }
 }
@@ -467,14 +477,16 @@ private fun TrackCalendarDayCell(
         null
     }
 
-    val cellBgColor = when {
+    val selection = if (colors.isDark) SummaryTone.Honey.dark else SummaryTone.Honey.light
+    val scale = animateFloatAsState(if (isSelected) 1f else .94f, label = "TrackDaySize")
+    val cellBgColor by animateColorAsState(when {
         heatLevelIndex != null -> colors.heatmapLevels.getOrElse(heatLevelIndex) { colors.habitSoft }
-        isSelected -> colors.workoutSoft
+        isSelected -> selection
         else -> Color.Transparent
-    }
+    }, label = "TrackDayHighlight")
 
-    val border = if (isSelected) {
-        BorderStroke(1.5.dp, colors.workout)
+    val border = if (isSelected && heatLevelIndex != null) {
+        BorderStroke(1.5.dp, if (colors.isDark) SummaryTone.Honey.light else SummaryTone.Honey.ink)
     } else {
         null
     }
@@ -483,13 +495,13 @@ private fun TrackCalendarDayCell(
         cell.isFuture -> colors.textMuted
         heatLevelIndex != null && heatLevelIndex >= 2 -> colors.onAccent
         heatLevelIndex != null -> colors.textPrimary
-        isSelected -> colors.workout
         else -> colors.textPrimary
     }
 
     Column(
         modifier = modifier
             .height(46.dp)
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
             .alpha(if (cell.isFuture) 0.45f else 1f)
             .clip(shape)
             .background(cellBgColor, shape)

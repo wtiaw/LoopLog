@@ -61,6 +61,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wtiaw.looplog.ui.SummarySurface
+import com.wtiaw.looplog.ui.SummaryTone
 import com.wtiaw.looplog.designsystem.LoopLogButtonStyle
 import com.wtiaw.looplog.designsystem.LoopLogCard
 import com.wtiaw.looplog.designsystem.LoopLogPillButton
@@ -112,16 +115,11 @@ fun BodyScreen(
                     LoopLogPillButton(
                         text = "+ 记录",
                         onClick = { showManualInputSheet = true },
-                        accentColor = colors.habit,
+                        accentColor = if (colors.isDark) SummaryTone.Lilac.light else SummaryTone.Lilac.ink,
                         contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                     )
                 }
             }
-        }
-
-        // Dynamic 3 KPI Cards (Weight, Body Fat, Lean Mass — no height card)
-        item(key = "body_kpi_row") {
-            BodyKpiRow(state = state)
         }
 
         // Interactive Smooth Bezier Line Chart
@@ -131,6 +129,10 @@ fun BodyScreen(
                 selectedMetric = selectedMetric,
                 onSelectMetric = { selectedMetric = it },
             )
+        }
+
+        item(key = "body_kpi_row") {
+            BodyKpiRow(state = state)
         }
 
         // Lower Half 1: Historical Body Metrics List
@@ -354,9 +356,9 @@ fun BodySmoothLineChartCard(
     val safeIndex = selectedIndex.coerceIn(0, (validEntries.lastIndex).coerceAtLeast(0))
 
     val targetLineColor = when (selectedMetric) {
-        BodyChartMetric.WEIGHT -> colors.habit
-        BodyChartMetric.BODY_FAT -> colors.workout
-        BodyChartMetric.LEAN_MASS -> colors.med
+        BodyChartMetric.WEIGHT -> if (colors.isDark) SummaryTone.Lilac.light else SummaryTone.Lilac.ink
+        BodyChartMetric.BODY_FAT -> if (colors.isDark) SummaryTone.Peach.light else SummaryTone.Peach.ink
+        BodyChartMetric.LEAN_MASS -> if (colors.isDark) SummaryTone.Mint.light else SummaryTone.Mint.ink
     }
     val lineColor by animateColorAsState(
         targetValue = targetLineColor,
@@ -379,8 +381,8 @@ fun BodySmoothLineChartCard(
     val selectedEntry = validEntries.getOrNull(safeIndex)
     val unit = selectedMetric.unitLabel()
 
-    LoopLogCard(modifier = modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    SummarySurface(SummaryTone.Lilac, modifier, showWaves = false) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -389,8 +391,9 @@ fun BodySmoothLineChartCard(
                 // Metric Pill Switcher
                 Row(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .clip(CircleShape)
-                        .background(colors.surfaceMuted)
+                        .background(colors.surface.copy(alpha = .62f))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -403,10 +406,11 @@ fun BodySmoothLineChartCard(
                         val textColor = if (isSelected) colors.onAccent else colors.textSecondary
                         Box(
                             modifier = Modifier
+                                .weight(1f)
                                 .clip(CircleShape)
                                 .background(bgColor)
                                 .clickable(role = Role.Tab) { onSelectMetric(metric) }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -419,19 +423,28 @@ fun BodySmoothLineChartCard(
                     }
                 }
 
-                // Selected Point Summary
-                if (selectedEntry != null) {
-                    val sourcePart = selectedEntry.point.sourceLabel
-                        .takeIf { it.isNotBlank() }
-                        ?.let { " · $it" }
-                        .orEmpty()
+            }
+            if (selectedEntry != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        text = "${selectedEntry.point.dateLabel} · ${formatOneDecimal(selectedEntry.value)} $unit$sourcePart",
-                        style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
+                        text = formatOneDecimal(selectedEntry.value),
+                        style = typography.numericDisplay.copy(fontSize = 34.sp, lineHeight = 39.sp),
                         color = colors.textPrimary,
-                        maxLines = 1,
+                    )
+                    Text(unit, style = typography.label, color = colors.textPrimary)
+                    Text(
+                        text = listOf(selectedEntry.point.dateLabel, selectedEntry.point.sourceLabel)
+                            .filter { it.isNotBlank() }.joinToString("\n"),
+                        style = typography.caption,
+                        color = colors.textPrimary,
+                        textAlign = TextAlign.End,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -442,13 +455,17 @@ fun BodySmoothLineChartCard(
                         .fillMaxWidth()
                         .height(128.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(colors.canvas),
+                        .background(colors.surface.copy(alpha = .58f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "记录 2 条以上数据后展示趋势曲线",
+                        text = if (validEntries.isEmpty()) {
+                            "记录两次${selectedMetric.displayLabel()}后查看趋势"
+                        } else {
+                            "再记录一次${selectedMetric.displayLabel()}即可查看趋势"
+                        },
                         style = typography.label,
-                        color = colors.textMuted,
+                        color = colors.textSecondary,
                     )
                 }
             } else {
@@ -611,12 +628,12 @@ fun BodySmoothLineChartCard(
                         Text(
                             text = formatOneDecimal(maxVal),
                             style = typography.caption,
-                            color = colors.textMuted,
+                            color = colors.textPrimary.copy(alpha = .78f),
                         )
                         Text(
                             text = formatOneDecimal(minVal),
                             style = typography.caption,
-                            color = colors.textMuted,
+                            color = colors.textPrimary.copy(alpha = .78f),
                         )
                     }
 
@@ -630,7 +647,7 @@ fun BodySmoothLineChartCard(
                     ) {
                         val labelIndices = remember(validEntries.size) {
                             when {
-                                validEntries.size <= 6 -> validEntries.indices.toList()
+                                validEntries.size <= 4 -> validEntries.indices.toList()
                                 else -> listOf(
                                     0,
                                     validEntries.size / 3,
@@ -646,7 +663,7 @@ fun BodySmoothLineChartCard(
                                 style = typography.caption.copy(
                                     fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.Bold,
                                 ),
-                                color = if (isSel) colors.textPrimary else colors.textMuted,
+                                color = colors.textPrimary.copy(alpha = if (isSel) 1f else .78f),
                             )
                         }
                     }

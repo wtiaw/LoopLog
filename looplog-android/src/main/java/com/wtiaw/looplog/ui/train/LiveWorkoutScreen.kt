@@ -126,6 +126,8 @@ fun LiveWorkoutScreen(
             LiveWorkoutTopBar(
                 title = state.title,
                 elapsedSec = state.elapsedSec,
+                completedSets = summaryStats.first,
+                totalSets = state.exercises.sumOf { it.sets.size },
                 completedVolumeKg = state.completedVolumeKg,
                 targetVolumeKg = state.targetVolumeKg,
                 isFreeWorkout = state.isFreeWorkout,
@@ -255,6 +257,8 @@ fun LiveWorkoutScreen(
 private fun LiveWorkoutTopBar(
     title: String,
     elapsedSec: Int,
+    completedSets: Int,
+    totalSets: Int,
     completedVolumeKg: Double,
     targetVolumeKg: Double,
     isFreeWorkout: Boolean,
@@ -271,9 +275,9 @@ private fun LiveWorkoutTopBar(
         0f
     }
     val animatedProgress by animateFloatAsState(
-        targetValue = targetProgress,
+        targetValue = if (totalSets > 0) completedSets.toFloat() / totalSets else targetProgress,
         animationSpec = LoopLogMotion.waterFillSpring(),
-        label = "LiveTopVolumeProgress",
+        label = "LiveTopSetProgress",
     )
 
     Column(
@@ -358,7 +362,7 @@ private fun LiveWorkoutTopBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (hasTarget) "已完成 / 预计容量" else "已完成容量",
+                    text = if (totalSets > 0) "$completedSets / $totalSets 组" else "已完成容量",
                     style = typography.caption.copy(fontWeight = FontWeight.Bold),
                     color = colors.textSecondary,
                 )
@@ -386,11 +390,11 @@ private fun LiveWorkoutTopBar(
                     )
                 }
             }
-            if (hasTarget) {
+            if (totalSets > 0 || hasTarget) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
+                        .height(6.dp)
                         .clip(CircleShape)
                         .background(colors.surfaceMuted),
                 ) {
@@ -399,7 +403,7 @@ private fun LiveWorkoutTopBar(
                             .fillMaxWidth(animatedProgress)
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(if (targetProgress >= 1f) colors.habit else colors.workout),
+                            .background(if (totalSets > 0 && completedSets == totalSets) colors.habit else colors.workout),
                     )
                 }
             }
@@ -909,6 +913,9 @@ private fun FloatingRestTimerBar(
     val colors = LoopLogTheme.colors
     val typography = LoopLogTheme.typography
     val pulse by rememberSeamlessPulse(label = "RestBarPulse")
+    val restInk = Color(0xFF382719)
+    val panel = Color(0xFFFFDFC1)
+    val restAccent = Color(0xFFAE4218)
 
     val targetFraction = if (restTimer.totalSec > 0) {
         (restTimer.remainingSec.toFloat() / restTimer.totalSec.toFloat()).coerceIn(0f, 1f)
@@ -931,7 +938,7 @@ private fun FloatingRestTimerBar(
                 spotColor = colors.cardShadow,
             ),
         shape = RoundedCornerShape(26.dp),
-        color = colors.floatingBar,
+        color = panel,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
     ) {
         Column(
@@ -946,14 +953,14 @@ private fun FloatingRestTimerBar(
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(Color.White.copy(alpha = 0.7f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animatedFraction)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(colors.workout),
+                        .background(restAccent),
                 )
             }
 
@@ -979,7 +986,7 @@ private fun FloatingRestTimerBar(
                                 alpha = 0.55f + pulse * 0.45f
                             }
                             .clip(CircleShape)
-                            .background(colors.workout),
+                            .background(restAccent),
                     )
                     Column {
                         Row(
@@ -988,7 +995,7 @@ private fun FloatingRestTimerBar(
                         ) {
                             StopwatchIcon(
                                 size = 12.dp,
-                                tint = colors.onFloatingBar.copy(alpha = 0.78f),
+                                tint = restInk.copy(alpha = 0.78f),
                             )
                             Text(
                                 text = if (restTimer.exerciseName.isNotBlank()) {
@@ -997,7 +1004,7 @@ private fun FloatingRestTimerBar(
                                     "组间休息"
                                 },
                                 style = typography.caption,
-                                color = colors.onFloatingBar.copy(alpha = 0.78f),
+                                color = restInk.copy(alpha = 0.78f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1005,28 +1012,28 @@ private fun FloatingRestTimerBar(
                         Text(
                             text = formatElapsedMmSs(restTimer.remainingSec),
                             style = typography.timer,
-                            color = colors.onFloatingBar,
+                            color = restInk,
                         )
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RestBarActionPill(
-                        text = "-15s",
-                        containerColor = Color.White.copy(alpha = 0.16f),
-                        contentColor = colors.onFloatingBar,
+                        text = "−15 秒",
+                        containerColor = Color.White.copy(alpha = 0.7f),
+                        contentColor = restInk,
                         onClick = { onAdjustRest(-15) },
                     )
                     RestBarActionPill(
-                        text = "+15s",
-                        containerColor = Color.White.copy(alpha = 0.16f),
-                        contentColor = colors.onFloatingBar,
+                        text = "+15 秒",
+                        containerColor = Color.White.copy(alpha = 0.7f),
+                        contentColor = restInk,
                         onClick = { onAdjustRest(15) },
                     )
                     RestBarActionPill(
                         text = "跳过",
-                        containerColor = colors.workout,
-                        contentColor = colors.onAccent,
+                        containerColor = restAccent,
+                        contentColor = Color.White,
                         onClick = onSkipRest,
                     )
                 }
@@ -1048,7 +1055,7 @@ private fun RestBarActionPill(
             .clip(CircleShape)
             .background(containerColor)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 9.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

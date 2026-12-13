@@ -8,7 +8,8 @@ import java.time.temporal.ChronoUnit
 object WorkoutPlanLogic {
     private const val DAYS_IN_WEEK = 7
     private const val FIRST_VERSION = "v1"
-    private const val CURRENT_VERSION = "v2"
+    private const val POSTPONE_VERSION = "v2"
+    private const val CURRENT_VERSION = "v3"
     private const val FIRST_VERSION_HEADER_SIZE = 8
     // URLEncoder escapes literal tildes, so even an empty template ID stays distinct from rest.
     private const val REST_TEMPLATE = "~"
@@ -18,36 +19,101 @@ object WorkoutPlanLogic {
         plan: WorkoutPlan,
         todayIso: String,
         completedDatesIso: Set<String>,
+        /** Real sessions must match the scheduled template. Null preserves date-only callers. */
+        completedTemplates: Map<String, Set<String?>>? = null,
     ): ActivePlanScheduleSnapshot {
         val today = LocalDate.parse(todayIso)
         val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        val slots = plan.slots.associateBy(WorkoutPlanSlot::dayKey)
+        val earliestMiss = today.minusDays(7)
+        val rolling = plan.scheduleMode == PlanScheduleMode.ROLLING_CYCLE
         val postponed = plan.postponedDatesIso.mapTo(mutableSetOf(), LocalDate::parse)
-        val cycleLength = plan.slots.size.coerceAtLeast(1)
-        val (scheduledSlots, validDayKeys) = when (plan.scheduleMode) {
-            PlanScheduleMode.FIXED_WEEKLY ->
-                weeklySchedule(monday, slots, postponed) to (1..DAYS_IN_WEEK)
-            PlanScheduleMode.ROLLING_CYCLE -> {
-                val anchor = LocalDate.parse(plan.startDateIso)
-                val rolling = datesFrom(monday).map { date ->
-                    val elapsedDays = ChronoUnit.DAYS.between(anchor, date)
-                    val dayKey = Math.floorMod(elapsedDays, cycleLength.toLong()).toInt()
-                    date to slots[dayKey]
-                }
-                rolling to (0 until cycleLength)
-            }
+        // Older rolling plans advanced the saved anchor for each postponement. Reconstruct day
+        // zero and replay pauses on their actual dates so future changes never rewrite earlier days.
+        val activated = plan.startDateIso.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
+            ?.minusDays(if (rolling) postponed.size.toLong() else 0L)
+        val progressStart = if (plan.followProgress) {
+            plan.progressSinceIso?.let(LocalDate::parse) ?: activated ?: today
+        } else null
+        val adjustments = plan.adjustments.associateBy { LocalDate.parse(it.targetIso) }
+        val slots = plan.slots.associateBy(WorkoutPlanSlot::dayKey)
+        val cycle = plan.slots.size.coerceAtLeast(1)
+        val keys = if (rolling) 0 until cycle else 1..DAYS_IN_WEEK
+        val hasWorkouts = slots.values.any { it.dayKey in keys && it.templateId != null }
+        val start = listOfNotNull(earliestMiss, progressStart, postponed.minOrNull(), adjustments.keys.minOrNull()).min()
+        val waiting = ArrayDeque<WorkoutPlanSlot>()
+        var cursor = start
+        var pending: WorkoutPlanSlot? = null
+        fun nextSlot(day: LocalDate): WorkoutPlanSlot? {
+            val progress = progressStart != null && day >= progressStart
+            if (day in postponed && (rolling || progress)) return null
+            pending?.let { return it }
+            val key = if (rolling) {
+                Math.floorMod(ChronoUnit.DAYS.between(activated, cursor), cycle.toLong()).toInt()
+            } else cursor.dayOfWeek.value
+            cursor = cursor.plusDays(1)
+            val original = slots[key]
+            if (original?.templateId != null) waiting.addLast(original)
+            adjustments[day]?.slotKey?.let { slots[it] }?.let(waiting::addFirst)
+            if (day in postponed) return null
+            return waiting.removeFirstOrNull() ?: original
         }
-        val days = scheduledSlots.map { (date, slot) ->
-            resolveDay(date, today, slot, date in postponed, completedDatesIso)
+        val days = datesFrom(start).map { date ->
+            val slot = nextSlot(date)
+            val iso = date.toString()
+            val completed = iso in completedDatesIso && (completedTemplates == null ||
+                slot?.templateId == null || completedTemplates[iso]?.contains(slot.templateId) == true)
+            val day = resolveDay(date, today, slot, date in postponed, completed)
+            if (date !in postponed) {
+                pending = slot.takeIf { progressStart != null && date >= progressStart &&
+                    day.status == ScheduleDayStatus.MISSED }
+            }
+            day
         }.iterator()
-        val weekDays = List(DAYS_IN_WEEK) { days.next() }
-        val todayDay = weekDays[today.dayOfWeek.value - 1]
-        val nextInWeek = weekDays.firstOrNull(::isNextWorkout)
-        val hasWorkouts = slots.values.any { it.dayKey in validDayKeys && it.templateId != null }
-        val nextWorkout = nextInWeek ?: if (hasWorkouts) days.asSequence().firstOrNull(::isNextWorkout) else null
-
-        return ActivePlanScheduleSnapshot(plan, weekDays, todayDay, nextWorkout?.templateId, nextWorkout?.shortLabel)
+        val upcoming = mutableListOf<ResolvedScheduleDay>()
+        var missed: ResolvedScheduleDay? = null
+        val handledThrough = plan.adjustments.maxOfOrNull { it.sourceIso }
+        while (true) {
+            val day = days.next()
+            if (day.dateIso >= monday.toString()) upcoming += day
+            if (day.dateIso >= todayIso) break
+            if (day.status == ScheduleDayStatus.COMPLETED && day.templateId != null) missed = null
+            if (day.status == ScheduleDayStatus.MISSED && day.dateIso >= earliestMiss.toString() &&
+                (activated == null || day.dateIso >= activated.toString()) &&
+                (handledThrough == null || day.dateIso > handledThrough)) missed = day
+        }
+        val todayDay = upcoming.last()
+        while (upcoming.size < maxOf(DAYS_IN_WEEK, today.dayOfWeek.value + 1)) upcoming += days.next()
+        val nextWorkout = upcoming.firstOrNull(::isNextWorkout)
+            ?: if (hasWorkouts) days.asSequence().firstOrNull(::isNextWorkout) else null
+        val offer = missed.takeIf {
+            !plan.followProgress && today !in adjustments && today !in postponed &&
+                todayDay.status != ScheduleDayStatus.COMPLETED
+        }
+        return ActivePlanScheduleSnapshot(
+            plan, upcoming.take(DAYS_IN_WEEK), todayDay, nextWorkout?.templateId, nextWorkout?.shortLabel,
+            offer, upcoming[today.dayOfWeek.value],
+        )
     }
+
+    fun adjustMissed(schedule: ActivePlanScheduleSnapshot, makeUp: Boolean): WorkoutPlan {
+        val missed = requireNotNull(schedule.missed) { "没有待处理的漏练" }
+        val adjustment = WorkoutAdjustment(
+            missed.dateIso, schedule.todayDay.dateIso, if (makeUp) requireNotNull(missed.slotKey) else null,
+        )
+        return schedule.plan.copy(adjustments = schedule.plan.adjustments + adjustment)
+    }
+
+    fun undoAdjustment(plan: WorkoutPlan, todayIso: String): WorkoutPlan =
+        plan.copy(adjustments = plan.adjustments.filterNot { it.targetIso == todayIso })
+
+    fun followProgress(schedule: ActivePlanScheduleSnapshot, enabled: Boolean): WorkoutPlan {
+        if (schedule.plan.followProgress == enabled) return schedule.plan
+        return schedule.plan.copy(
+            followProgress = enabled,
+            progressSinceIso = if (enabled) schedule.missed?.dateIso ?: schedule.todayDay.dateIso else null,
+        )
+    }
+
 
     fun postponeDate(plan: WorkoutPlan, dateIso: String): WorkoutPlan {
         val date = LocalDate.parse(dateIso).toString()
@@ -69,7 +135,8 @@ object WorkoutPlanLogic {
 
     /** A versioned pipe-delimited record with URL-escaped text and comma-delimited slots. */
     fun serializePlan(plan: WorkoutPlan): String = buildList {
-        add(CURRENT_VERSION)
+        val extended = plan.adjustments.isNotEmpty() || plan.followProgress || plan.progressSinceIso != null
+        add(if (extended) CURRENT_VERSION else POSTPONE_VERSION)
         add(encode(plan.id))
         add(encode(plan.name))
         add(encode(plan.cadenceBadge))
@@ -78,6 +145,13 @@ object WorkoutPlanLogic {
         add(encode(plan.startDateIso))
         add(plan.isCustom.toString())
         add(plan.postponedDatesIso.joinToString(",", transform = ::encode))
+        if (extended) {
+            add(plan.followProgress.toString())
+            add(plan.progressSinceIso.orEmpty())
+            add(plan.adjustments.joinToString(";") { change ->
+                listOf(change.sourceIso, change.targetIso, change.slotKey ?: "~").joinToString(",")
+            })
+        }
         for (slot in plan.slots) {
             add(listOf(slot.dayKey.toString(), slot.templateId?.let(::encode) ?: REST_TEMPLATE, encode(slot.shortLabel))
                 .joinToString(","))
@@ -88,14 +162,16 @@ object WorkoutPlanLogic {
         val fields = raw.split('|')
         val headerSize = when (fields.first()) {
             FIRST_VERSION -> FIRST_VERSION_HEADER_SIZE
-            CURRENT_VERSION -> FIRST_VERSION_HEADER_SIZE + 1
+            POSTPONE_VERSION -> FIRST_VERSION_HEADER_SIZE + 1
+            CURRENT_VERSION -> FIRST_VERSION_HEADER_SIZE + 4
             else -> return null
         }
         require(fields.size >= headerSize)
         val scheduleMode = PlanScheduleMode.valueOf(fields[5])
         val startDateIso = decode(fields[6])
-        if (scheduleMode == PlanScheduleMode.ROLLING_CYCLE) LocalDate.parse(startDateIso)
-        val postponed = if (fields.first() == CURRENT_VERSION && fields[8].isNotEmpty()) {
+        if (scheduleMode == PlanScheduleMode.ROLLING_CYCLE || startDateIso.isNotEmpty()) LocalDate.parse(startDateIso)
+        val extended = fields.first() == CURRENT_VERSION
+        val postponed = if (fields.first() != FIRST_VERSION && fields[8].isNotEmpty()) {
             fields[8].split(',').map { decode(it).also(LocalDate::parse) }
         } else {
             emptyList()
@@ -116,53 +192,31 @@ object WorkoutPlanLogic {
             },
             isCustom = fields[7].toBooleanStrict(),
             postponedDatesIso = postponed,
+            followProgress = extended && fields[9].toBooleanStrict(),
+            progressSinceIso = if (extended && fields[10].isNotEmpty()) fields[10].also(LocalDate::parse) else null,
+            adjustments = if (extended && fields[11].isNotEmpty()) {
+                fields[11].split(';').map { change ->
+                    val parts = change.split(',')
+                    require(parts.size == 3 && LocalDate.parse(parts[0]) < LocalDate.parse(parts[1]))
+                    WorkoutAdjustment(parts[0], parts[1], parts[2].takeUnless { it == "~" }?.toInt())
+                }
+            } else emptyList(),
         )
     }.getOrNull()
-
-    private fun weeklySchedule(
-        monday: LocalDate,
-        slots: Map<Int, WorkoutPlanSlot>,
-        postponed: Set<LocalDate>,
-    ): Sequence<Pair<LocalDate, WorkoutPlanSlot?>> = sequence {
-        // Deferred workouts keep their order. An occupied destination pushes its own workout forward.
-        val waiting = ArrayDeque<WorkoutPlanSlot>()
-        fun slotOn(date: LocalDate): WorkoutPlanSlot? {
-            val original = slots[date.dayOfWeek.value]
-            if (original?.templateId != null) waiting.addLast(original)
-            if (date in postponed) return null
-            return waiting.removeFirstOrNull() ?: original
-        }
-
-        // Carry any unfinished deferrals from earlier weeks into Monday's queue.
-        var date = monday
-        for (previousPostponement in postponed.filter { it < monday }.sorted()) {
-            while (date < previousPostponement && waiting.isNotEmpty()) {
-                slotOn(date)
-                date = date.plusDays(1)
-            }
-            slotOn(previousPostponement)
-            date = previousPostponement.plusDays(1)
-        }
-        while (date < monday && waiting.isNotEmpty()) {
-            slotOn(date)
-            date = date.plusDays(1)
-        }
-        for (day in datesFrom(monday)) yield(day to slotOn(day))
-    }
 
     private fun resolveDay(
         date: LocalDate,
         today: LocalDate,
         slot: WorkoutPlanSlot?,
         isPostponed: Boolean,
-        completedDatesIso: Set<String>,
+        completed: Boolean,
     ): ResolvedScheduleDay {
         val dateIso = date.toString()
         val templateId = slot?.templateId?.takeUnless { isPostponed }
         val isToday = date == today
         val status = when {
             isPostponed -> if (isToday) ScheduleDayStatus.TODAY_REST else ScheduleDayStatus.REST
-            dateIso in completedDatesIso -> ScheduleDayStatus.COMPLETED
+            completed -> ScheduleDayStatus.COMPLETED
             isToday && templateId != null -> ScheduleDayStatus.TODAY_WORKOUT
             isToday -> ScheduleDayStatus.TODAY_REST
             templateId == null -> ScheduleDayStatus.REST
@@ -177,6 +231,7 @@ object WorkoutPlanLogic {
             templateId = templateId,
             shortLabel = if (isPostponed) "顺延" else slot?.shortLabel ?: "休",
             status = status,
+            slotKey = slot?.dayKey,
         )
     }
 

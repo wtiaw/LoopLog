@@ -1,7 +1,12 @@
 package com.wtiaw.looplog.ui.train
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,10 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,7 +48,6 @@ import com.wtiaw.looplog.designsystem.LoopLogPillButton
 import com.wtiaw.looplog.designsystem.LoopLogSwipeActionContainer
 import com.wtiaw.looplog.designsystem.LoopLogTheme
 import com.wtiaw.looplog.designsystem.StopwatchIcon
-import com.wtiaw.looplog.designsystem.rememberSeamlessPulse
 import com.wtiaw.looplog.workoutcore.workout.MuscleRecoveryStatus
 import com.wtiaw.looplog.workoutcore.workout.ScheduleDayStatus
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
@@ -111,56 +114,8 @@ fun TrainHubScreen(
             }
         }
 
-        // Active session resume stays top-most when a live workout is running;
-        // otherwise place the Workout Plan & Schedule card right at the top.
-        if (state.activeSessionTitle != null) {
-            item(key = "train_hero") {
-                TrainHeroCard(
-                    activeSessionTitle = state.activeSessionTitle,
-                    activeElapsedSec = state.activeElapsedSec,
-                    onStartFreeWorkout = callbacks.onStartFreeWorkout,
-                    onResumeActiveWorkout = callbacks.onResumeActiveWorkout,
-                )
-            }
-            item(key = "train_plan") {
-                WorkoutPlanSectionCard(
-                    activePlan = state.activePlan,
-                    onOpenPlanSheet = { showPlanSheet = true },
-                    onStartTodayWorkout = { templateId ->
-                        if (templateId != null) {
-                            callbacks.onStartTemplate(templateId)
-                        } else {
-                            callbacks.onStartFreeWorkout()
-                        }
-                    },
-                    onPostponeToday = callbacks.onPostponeToday,
-                    onUndoPostponeToday = callbacks.onUndoPostponeToday,
-                )
-            }
-        } else {
-            item(key = "train_plan") {
-                WorkoutPlanSectionCard(
-                    activePlan = state.activePlan,
-                    onOpenPlanSheet = { showPlanSheet = true },
-                    onStartTodayWorkout = { templateId ->
-                        if (templateId != null) {
-                            callbacks.onStartTemplate(templateId)
-                        } else {
-                            callbacks.onStartFreeWorkout()
-                        }
-                    },
-                    onPostponeToday = callbacks.onPostponeToday,
-                    onUndoPostponeToday = callbacks.onUndoPostponeToday,
-                )
-            }
-            item(key = "train_hero") {
-                TrainHeroCard(
-                    activeSessionTitle = state.activeSessionTitle,
-                    activeElapsedSec = state.activeElapsedSec,
-                    onStartFreeWorkout = callbacks.onStartFreeWorkout,
-                    onResumeActiveWorkout = callbacks.onResumeActiveWorkout,
-                )
-            }
+        item(key = "train_plan") {
+            TrainingAgenda(state, callbacks) { showPlanSheet = true }
         }
 
         // Weekly Volume & Muscle Recovery Card
@@ -281,6 +236,8 @@ fun TrainHubScreen(
     if (showPlanSheet) {
         WorkoutPlanSheet(
             activePlanId = state.activePlan?.planId,
+            sourcePlan = state.activePlan?.sourcePlan,
+            onSaveGuidedPlan = callbacks.onSaveGuidedPlan,
             templates = state.templates,
             onActivateBuiltInPlan = callbacks.onActivateBuiltInPlan,
             onSaveCustomPlan = callbacks.onSaveCustomPlan,
@@ -319,521 +276,225 @@ fun TrainHubScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkoutPlanSectionCard(
-    activePlan: ActivePlanUiModel?,
-    onOpenPlanSheet: () -> Unit,
-    onStartTodayWorkout: (templateId: String?) -> Unit,
-    onPostponeToday: () -> Unit,
-    onUndoPostponeToday: () -> Unit,
+private fun TrainingAgenda(
+    state: TrainHubUiState,
+    callbacks: TrainCallbacks,
+    onEdit: () -> Unit,
 ) {
+    val plan = state.activePlan
+    val active = state.activeSessionTitle
     val colors = LoopLogTheme.colors
-    val typography = LoopLogTheme.typography
-
-    if (activePlan == null) {
-        val quickChips = listOf(
-            "一周 3 练 · 全身",
-            "一周 4 练 · 上下肢",
-            "练一休一 · 滚动循环",
-            "一周 5 练",
+    val type = LoopLogTheme.typography
+    val missed = plan?.missedTemplateName?.takeIf { active == null }
+    var confirmMakeup by remember(plan?.missedDateIso, missed) { mutableStateOf(false) }
+    if (confirmMakeup && plan != null && missed != null) {
+        AlertDialog(
+            onDismissRequest = { confirmMakeup = false },
+            containerColor = colors.surface,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
+            title = { Text("今天补练 · $missed", style = type.titleSm) },
+            text = { Text(plan.makeupPreview ?: "本次训练将记录在今天。", style = type.body) },
+            confirmButton = {
+                LoopLogPillButton("确认并开练", {
+                    confirmMakeup = false
+                    callbacks.onMakeUpMissed()
+                }, accentColor = colors.workout)
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmMakeup = false }) {
+                    Text("返回", color = colors.textSecondary)
+                }
+            },
         )
-        LoopLogCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = "选择科学训练计划",
-                        style = typography.titleSm,
-                        color = colors.textPrimary,
-                    )
-                    Text(
-                        text = "循证分化编排与 7 日课表，支持临时顺延与自定义循环",
-                        style = typography.caption,
-                        color = colors.textSecondary,
-                    )
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    quickChips.forEach { chipLabel ->
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(colors.workoutSoft)
-                                .clickable(role = Role.Button, onClick = onOpenPlanSheet)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = chipLabel,
-                                style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
-                                color = colors.workout,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-
-                LoopLogPillButton(
-                    text = "挑选 / 排期计划",
-                    onClick = onOpenPlanSheet,
-                    style = LoopLogButtonStyle.PRIMARY,
-                    accentColor = colors.workout,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 11.dp),
-                )
-            }
-        }
-        return
     }
 
-    LoopLogCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // a) Header row: Plan name + cadenceBadge pill + compact "切换/排期" button
-            Row(
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (plan != null && active == null) {
+            LoopLogCard(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = activePlan.planName,
-                        style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        text = activePlan.cadenceBadge,
-                        style = typography.caption.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.workout,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colors.workoutSoft)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-                LoopLogPillButton(
-                    text = "切换/排期",
-                    onClick = onOpenPlanSheet,
-                    style = LoopLogButtonStyle.MUTED,
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                )
-            }
-
-            // b) 7-day Schedule Strip (Mon..Sun, 7 equal-width rounded pills)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                activePlan.weekDays.forEach { day ->
-                    val isDayPostponed = day.shortLabel == "顺延" || (day.isToday && activePlan.isTodayPostponed)
-                    val (bgColor, borderColor, borderWidth, topColor, bottomColor) = when (day.status) {
-                        ScheduleDayStatus.COMPLETED -> DayPillVisual(
-                            bg = colors.habitSoft,
-                            border = colors.habit.copy(alpha = 0.28f),
-                            borderWidth = 1.dp,
-                            top = colors.habit,
-                            bottom = colors.habit,
-                        )
-                        ScheduleDayStatus.TODAY_WORKOUT -> DayPillVisual(
-                            bg = colors.workoutSoft,
-                            border = colors.workout,
-                            borderWidth = 1.5.dp,
-                            top = colors.workout,
-                            bottom = colors.workout,
-                        )
-                        ScheduleDayStatus.TODAY_REST -> if (isDayPostponed) {
-                            DayPillVisual(
-                                bg = colors.medSoft,
-                                border = colors.med,
-                                borderWidth = 1.5.dp,
-                                top = colors.med,
-                                bottom = colors.med,
-                            )
-                        } else {
-                            DayPillVisual(
-                                bg = colors.surfaceMuted,
-                                border = colors.borderStrong,
-                                borderWidth = 1.dp,
-                                top = colors.textPrimary,
-                                bottom = colors.textSecondary,
-                            )
-                        }
-                        ScheduleDayStatus.UPCOMING_WORKOUT -> DayPillVisual(
-                            bg = colors.canvas,
-                            border = colors.borderSubtle,
-                            borderWidth = 1.dp,
-                            top = colors.textSecondary,
-                            bottom = colors.textPrimary,
-                        )
-                        ScheduleDayStatus.REST -> if (isDayPostponed) {
-                            DayPillVisual(
-                                bg = colors.medSoft.copy(alpha = 0.65f),
-                                border = Color.Transparent,
-                                borderWidth = 0.dp,
-                                top = colors.med,
-                                bottom = colors.med,
-                            )
-                        } else {
-                            DayPillVisual(
-                                bg = colors.surfaceRest,
-                                border = Color.Transparent,
-                                borderWidth = 0.dp,
-                                top = colors.textMuted,
-                                bottom = colors.textMuted,
-                            )
-                        }
-                        ScheduleDayStatus.MISSED -> DayPillVisual(
-                            bg = colors.surfaceMuted.copy(alpha = 0.7f),
-                            border = Color.Transparent,
-                            borderWidth = 0.dp,
-                            top = colors.textMuted,
-                            bottom = colors.textMuted,
-                        )
-                    }
-                    val pillModifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(bgColor)
-                        .then(
-                            if (borderWidth > 0.dp) {
-                                Modifier.border(borderWidth, borderColor, RoundedCornerShape(14.dp))
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(vertical = 8.dp, horizontal = 2.dp)
-
-                    Column(
-                        modifier = pillModifier,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = day.dayLabel,
-                            style = typography.caption.copy(
-                                fontSize = 11.sp,
-                                fontWeight = if (day.isToday) FontWeight.ExtraBold else FontWeight.Bold,
-                            ),
-                            color = topColor,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
+                            plan.planName, Modifier.weight(1f), style = type.body,
+                            fontWeight = FontWeight.Bold, color = colors.textPrimary,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = if (day.status == ScheduleDayStatus.COMPLETED) "✓" else day.shortLabel,
-                            style = typography.caption.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            ),
-                            color = bottomColor,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        LoopLogPillButton("调整课表", onEdit, style = LoopLogButtonStyle.SOFT,
+                            accentColor = colors.workout, softAccentColor = colors.workoutSoft)
                     }
-                }
-            }
-
-            // c) Today Action Box
-            when (activePlan.todayStatus) {
-                ScheduleDayStatus.TODAY_WORKOUT -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.workoutSoft.copy(alpha = 0.55f))
-                            .border(1.dp, colors.workout.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = activePlan.todayTemplateName ?: "今日训练",
-                                style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        plan.weekDays.forEach { day ->
+                            val completed = day.status == ScheduleDayStatus.COMPLETED
+                            val isMissed = day.status == ScheduleDayStatus.MISSED
+                            val bg by animateColorAsState(
+                                when {
+                                    completed -> colors.habitSoft
+                                    day.isToday -> Color(0xFF292722)
+                                    isMissed -> colors.workoutSoft
+                                    else -> colors.surfaceMuted
+                                },
+                                label = "ScheduleDay",
                             )
-                            if (activePlan.todayExerciseCount > 0) {
-                                Text(
-                                    text = "${activePlan.todayExerciseCount} 动作 · 预计容量 ${formatVolumeKg(activePlan.todayVolumeKg)}",
-                                    style = typography.caption.copy(fontFeatureSettings = "tnum"),
-                                    color = colors.textSecondary,
-                                )
+                            val fg = when {
+                                completed -> colors.habit
+                                day.isToday -> Color.White
+                                isMissed -> colors.workout
+                                else -> colors.textSecondary
                             }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            LoopLogPillButton(
-                                text = "开始今日训练",
-                                onClick = { onStartTodayWorkout(activePlan.todayTemplateId) },
-                                style = LoopLogButtonStyle.PRIMARY,
-                                accentColor = colors.workout,
-                                modifier = Modifier.weight(1.4f),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-                            )
-                            LoopLogPillButton(
-                                text = "顺延 1 天",
-                                onClick = onPostponeToday,
-                                style = LoopLogButtonStyle.SOFT_OUTLINED,
-                                accentColor = colors.workout,
-                                softAccentColor = colors.surface,
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
-                            )
-                        }
-                    }
-                }
-
-                ScheduleDayStatus.COMPLETED -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.habitSoft)
-                            .border(1.dp, colors.habit.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "今日计划已完成 ✓",
-                                style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                                color = colors.habit,
-                            )
-                            if (!activePlan.todayTemplateName.isNullOrBlank()) {
-                                Text(
-                                    text = activePlan.todayTemplateName,
-                                    style = typography.caption,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        if (!activePlan.nextWorkoutLabel.isNullOrBlank()) {
-                            Text(
-                                text = "下一课 · ${activePlan.nextWorkoutLabel}",
-                                style = typography.caption.copy(fontWeight = FontWeight.Bold),
-                                color = colors.habit,
-                            )
-                        }
-                    }
-                }
-
-                ScheduleDayStatus.TODAY_REST,
-                ScheduleDayStatus.UPCOMING_WORKOUT,
-                ScheduleDayStatus.REST,
-                ScheduleDayStatus.MISSED,
-                -> {
-                    if (activePlan.isTodayPostponed) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(colors.medSoft.copy(alpha = 0.72f))
-                                .border(1.dp, colors.med.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "今日已顺延 · 明日继续训练",
-                                style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                                color = colors.med,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                LoopLogPillButton(
-                                    text = "撤销顺延",
-                                    onClick = onUndoPostponeToday,
-                                    style = LoopLogButtonStyle.SOFT_OUTLINED,
-                                    accentColor = colors.med,
-                                    softAccentColor = colors.surface,
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                                activePlan.nextWorkoutTemplateId?.let { nextId ->
-                                    LoopLogPillButton(
-                                        text = if (!activePlan.nextWorkoutLabel.isNullOrBlank()) {
-                                            "提前开练 · ${activePlan.nextWorkoutLabel}"
-                                        } else {
-                                            "提前开练"
-                                        },
-                                        onClick = { onStartTodayWorkout(nextId) },
-                                        style = LoopLogButtonStyle.MUTED,
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(colors.surfaceRest)
-                                .border(1.dp, colors.borderSubtle, RoundedCornerShape(16.dp))
-                                .padding(horizontal = 12.dp, vertical = 11.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
                             Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                                    .background(if (day.isToday) colors.workoutSoft else Color.Transparent)
+                                    .then(
+                                        if (day.dateIso == plan.missedDateIso && missed != null) {
+                                            Modifier.clickable(role = Role.Button) { confirmMakeup = true }
+                                        } else Modifier,
+                                    )
+                                    .padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text(
-                                    text = "今日休息 · 肌群恢复日",
-                                    style = typography.body.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = colors.textPrimary,
-                                )
-                                if (!activePlan.nextWorkoutLabel.isNullOrBlank()) {
+                                Text(day.dayLabel, style = type.caption, color = colors.textSecondary)
+                                Text(day.dateIso.takeLast(2).trimStart('0'), style = type.label,
+                                    color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                                Box(
+                                    Modifier.size(29.dp).background(bg, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
                                     Text(
-                                        text = "下一课：${activePlan.nextWorkoutLabel}",
-                                        style = typography.caption,
-                                        color = colors.textSecondary,
+                                        if (completed) "✓" else day.shortLabel,
+                                        style = type.caption, color = fg, fontWeight = FontWeight.Bold,
+                                        maxLines = 1, fontSize = 11.sp, overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                            }
-                            activePlan.nextWorkoutTemplateId?.let { nextId ->
-                                LoopLogPillButton(
-                                    text = "提前开练下一课",
-                                    onClick = { onStartTodayWorkout(nextId) },
-                                    style = LoopLogButtonStyle.SOFT_OUTLINED,
-                                    accentColor = colors.workout,
-                                    softAccentColor = colors.workoutSoft,
-                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
-                                )
                             }
                         }
                     }
                 }
             }
         }
-    }
-}
 
-private data class DayPillVisual(
-    val bg: Color,
-    val border: Color,
-    val borderWidth: androidx.compose.ui.unit.Dp,
-    val top: Color,
-    val bottom: Color,
-)
-
-@Composable
-private fun TrainHeroCard(
-    activeSessionTitle: String?,
-    activeElapsedSec: Int,
-    onStartFreeWorkout: () -> Unit,
-    onResumeActiveWorkout: () -> Unit,
-) {
-    val colors = LoopLogTheme.colors
-    val typography = LoopLogTheme.typography
-    val isActive = activeSessionTitle != null
-    val cardContainer = if (colors.isDark) colors.workoutSoft else colors.workout
-    val primaryTextColor = if (colors.isDark) colors.workout else Color.White
-
-    LoopLogCard(
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = cardContainer,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-        onClick = if (isActive) onResumeActiveWorkout else onStartFreeWorkout,
-    ) {
-        if (!isActive) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "自由训练",
-                    style = typography.titleSm,
-                    color = primaryTextColor,
-                )
-                LoopLogPillButton(
-                    text = "+ 开始训练",
-                    onClick = onStartFreeWorkout,
-                    style = if (colors.isDark) LoopLogButtonStyle.PRIMARY else LoopLogButtonStyle.SOFT_OUTLINED,
-                    accentColor = colors.workout,
-                    softAccentColor = Color.White,
-                )
+        val todayId = plan?.todayTemplateId
+        val nextId = plan?.nextWorkoutTemplateId
+        val isTrainingDay = plan?.todayStatus == ScheduleDayStatus.TODAY_WORKOUT && todayId != null
+        val completed = plan?.todayStatus == ScheduleDayStatus.COMPLETED
+        val label = when {
+            active != null -> "训练进行中"
+            plan == null -> "第一次练，从这里开始"
+            missed != null -> "${plan.missedDateIso?.drop(5)?.replace('-', '/') ?: ""} 漏练 · 建议补上"
+            completed -> "今天的训练已完成"
+            plan.isTodayPostponed -> "训练已顺延"
+            isTrainingDay -> "今日训练"
+            else -> "恢复日"
+        }
+        val headline = when {
+            active != null -> active
+            plan == null -> "专属训练计划"
+            missed != null -> missed
+            completed -> "训练完成 ✓"
+            isTrainingDay -> plan.todayTemplateName ?: "按计划开练"
+            else -> "今天休息"
+        }
+        val info = when {
+            active != null -> formatElapsedMmSs(state.activeElapsedSec)
+            plan == null -> "根据目标、时间和器械安排训练"
+            missed != null -> if (isTrainingDay) "原计划 · ${plan.todayTemplateName.orEmpty()}" else "今天原定休息"
+            isTrainingDay -> buildString {
+                append("${plan.todayExerciseCount} 个动作")
+                if (plan.todayVolumeKg > 0) append(" · 预计 ${formatVolumeKg(plan.todayVolumeKg)}")
             }
-        } else {
-            val pulse by rememberSeamlessPulse(label = "HeroActivePulse")
-            val dotColor = if (colors.isDark) colors.workout else Color.White
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .graphicsLayer {
-                                    val s = 0.86f + pulse * 0.28f
-                                    scaleX = s
-                                    scaleY = s
-                                    alpha = 0.55f + pulse * 0.45f
-                                }
-                                .clip(CircleShape)
-                                .background(dotColor),
-                        )
-                        Text(
-                            text = "继续训练 · $activeSessionTitle",
-                            style = typography.titleSm,
-                            color = primaryTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(
-                        text = formatElapsedMmSs(activeElapsedSec),
-                        style = typography.numericBody,
-                        color = primaryTextColor.copy(alpha = 0.9f),
-                    )
+            else -> plan.nextWorkoutLabel?.let { "下一课 · $it" } ?: plan.cadenceBadge
+        }
+        val action = when {
+            active != null -> "继续训练"
+            plan == null -> "帮我排计划"
+            missed != null -> "今天补练"
+            completed -> "查看课表"
+            isTrainingDay -> "开始今日训练"
+            plan.isTodayPostponed -> "撤销顺延"
+            nextId != null -> "提前开练下一课"
+            else -> "调整课表"
+        }
+        val ink = Color(0xFF2A231D)
+        Column(
+            modifier = Modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFFE3C3), Color(0xFFFFAF79))))
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label, style = type.caption, fontWeight = FontWeight.Bold, color = ink)
+                    Text(headline, style = type.titleSm.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                        color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(info, style = type.caption, color = ink.copy(alpha = 0.84f))
                 }
-                LoopLogPillButton(
-                    text = "继续",
-                    onClick = onResumeActiveWorkout,
-                    style = if (colors.isDark) LoopLogButtonStyle.PRIMARY else LoopLogButtonStyle.SOFT_OUTLINED,
-                    accentColor = colors.workout,
-                    softAccentColor = Color.White,
-                )
+                FloatingDumbbell(Modifier.weight(1f).height(116.dp))
+            }
+            LoopLogPillButton(
+                text = action,
+                modifier = Modifier.fillMaxWidth(),
+                style = LoopLogButtonStyle.SOFT, softAccentColor = ink, accentColor = Color.White,
+                contentPadding = PaddingValues(vertical = 14.dp),
+                onClick = {
+                    when {
+                        active != null -> callbacks.onResumeActiveWorkout()
+                        plan == null -> onEdit()
+                        completed -> onEdit()
+                        missed != null -> confirmMakeup = true
+                        isTrainingDay && todayId != null -> callbacks.onStartTemplate(todayId)
+                        plan.isTodayPostponed -> callbacks.onUndoPostponeToday()
+                        nextId != null -> callbacks.onStartTemplate(nextId)
+                        else -> onEdit()
+                    }
+                },
+            )
+            if (active == null && plan != null && !completed) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    if (missed != null) {
+                        if (isTrainingDay && todayId != null) {
+                            TextButton(onClick = { callbacks.onStartTemplate(todayId) }) {
+                                Text("按原计划练", color = ink)
+                            }
+                        }
+                        TextButton(onClick = callbacks.onSkipMissed) { Text("跳过漏练", color = ink) }
+                    } else if (isTrainingDay && plan.adjustmentLabel == null) {
+                        TextButton(onClick = callbacks.onPostponeToday) { Text("今天休息 · 顺延 1 天", color = ink) }
+                    } else if (plan.isTodayPostponed && nextId != null) {
+                        TextButton(onClick = { callbacks.onStartTemplate(nextId) }) { Text("提前开练下一课", color = ink) }
+                    }
+                    if (plan.adjustmentLabel != null) {
+                        TextButton(onClick = callbacks.onUndoAdjustment) { Text("撤销调整", color = ink) }
+                    }
+                }
+            }
+        }
+        if (active == null) {
+            LoopLogCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("自由训练", Modifier.weight(1f), style = type.titleSm, color = colors.textPrimary)
+                        LoopLogPillButton("+ 开始训练", callbacks.onStartFreeWorkout,
+                            style = LoopLogButtonStyle.SOFT, softAccentColor = colors.workoutSoft,
+                            accentColor = colors.workout)
+                    }
+                    if (plan != null) {
+                        HorizontalDivider(color = colors.borderSubtle)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("按训练进度", style = type.body, color = colors.textPrimary)
+                                Text("漏练时，下一次接着练", style = type.caption, color = colors.textSecondary)
+                            }
+                            Switch(
+                                checked = plan.followProgress, onCheckedChange = callbacks.onFollowProgress,
+                                colors = SwitchDefaults.colors(checkedTrackColor = colors.workout),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

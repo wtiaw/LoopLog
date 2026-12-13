@@ -20,6 +20,10 @@ object BuiltInExerciseSeeds {
         Exercise("cable-fly", "绳索夹胸", CHEST, defaultRestSec = 60),
         Exercise("pec-deck-fly", "蝴蝶机夹胸", CHEST, defaultRestSec = 60),
         Exercise("push-up", "俯卧撑", CHEST, REPS_ONLY, 60),
+        Exercise("knee-push-up", "跪姿俯卧撑", CHEST, REPS_ONLY, 60),
+        Exercise("air-squat", "徒手深蹲", LEGS, REPS_ONLY, 60),
+        Exercise("floor-bridge", "自重臀桥", LEGS, REPS_ONLY, 60),
+        Exercise("prone-y", "俯卧 Y 字举臂", BACK, REPS_ONLY, 60),
 
         Exercise("pull-up", "引体向上", BACK, REPS_ONLY, 120),
         Exercise("lat-pulldown", "高位下拉", BACK),

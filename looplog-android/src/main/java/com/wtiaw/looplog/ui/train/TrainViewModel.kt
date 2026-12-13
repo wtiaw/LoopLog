@@ -18,7 +18,9 @@ import com.wtiaw.looplog.workoutcore.workout.ProgressionScheme
 import com.wtiaw.looplog.workoutcore.workout.TemplateExercise
 import com.wtiaw.looplog.workoutcore.workout.WorkoutLogic
 import com.wtiaw.looplog.workoutcore.workout.WorkoutPlan
+import com.wtiaw.looplog.workoutcore.workout.BuiltInPlanBundle
 import com.wtiaw.looplog.workoutcore.workout.WorkoutPlanLogic
+import com.wtiaw.looplog.workoutcore.workout.ActivePlanScheduleSnapshot
 import com.wtiaw.looplog.workoutcore.workout.WorkoutSession
 import com.wtiaw.looplog.workoutcore.workout.WorkoutTemplate
 import java.time.DayOfWeek
@@ -345,6 +347,18 @@ class TrainViewModel(
         }
     }
 
+    fun saveGuidedPlan(bundle: BuiltInPlanBundle, onMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                workoutRepository.saveGuidedPlan(bundle, preferencesRepository)
+            }.onSuccess {
+                onMessage("已启用「${bundle.plan.name}」")
+            }.onFailure {
+                onMessage("保存计划失败：${it.message}")
+            }
+        }
+    }
+
     fun saveCustomPlan(plan: WorkoutPlan, onMessage: (String) -> Unit = {}) {
         viewModelScope.launch {
             runCatching {
@@ -353,6 +367,90 @@ class TrainViewModel(
                 onMessage("已保存排期「${plan.name}」")
             }.onFailure {
                 onMessage("保存排期失败：${it.message}")
+            }
+        }
+    }
+
+    private fun scheduleFor(plan: WorkoutPlan, today: LocalDate): ActivePlanScheduleSnapshot {
+        val zone = ZoneId.systemDefault()
+        val sessions = snapshotFlow.value?.recentCompletedSessions.orEmpty()
+        val dates = sessions.mapTo(mutableSetOf()) { session ->
+            val ts = session.finishedAtEpochMs ?: session.startedAtEpochMs
+            Instant.ofEpochMilli(ts).atZone(zone).toLocalDate().toString()
+        }
+        val templates = sessions.groupBy(
+            keySelector = { session ->
+                val ts = session.finishedAtEpochMs ?: session.startedAtEpochMs
+                Instant.ofEpochMilli(ts).atZone(zone).toLocalDate().toString()
+            },
+            valueTransform = { session: WorkoutSession -> session.templateId },
+        ).mapValues { (_, ids) -> ids.toSet() }
+        return WorkoutPlanLogic.resolveSchedule(plan, today.toString(), dates, templates)
+    }
+
+    private fun startMissedWorkout(today: LocalDate, onMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                val updated = preferencesRepository.updateActiveWorkoutPlan { plan ->
+                    WorkoutPlanLogic.adjustMissed(scheduleFor(plan, today), true)
+                }
+                val templateId = updated?.let { scheduleFor(it, today).todayDay.templateId }
+                    ?: error("补练后没有可开启的训练模板")
+                workoutRepository.startSessionFromTemplate(templateId)
+            }.onSuccess {
+                _isLiveOverlayOpen.value = true
+                onMessage("已把漏练的一课安排到今天")
+            }.onFailure {
+                onMessage("补练失败：${it.message}")
+            }
+        }
+    }
+
+    fun adjustMissed(makeUp: Boolean, onMessage: (String) -> Unit = {}) {
+        val today = LocalDate.now()
+        if (makeUp) {
+            startMissedWorkout(today, onMessage)
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                preferencesRepository.updateActiveWorkoutPlan { plan ->
+                    WorkoutPlanLogic.adjustMissed(scheduleFor(plan, today), false)
+                }
+            }.onSuccess {
+                onMessage("已跳过漏练的一课")
+            }.onFailure {
+                onMessage("跳过失败：${it.message}")
+            }
+        }
+    }
+
+    fun undoAdjustment(onMessage: (String) -> Unit = {}) {
+        val today = LocalDate.now()
+        viewModelScope.launch {
+            runCatching {
+                preferencesRepository.updateActiveWorkoutPlan { plan ->
+                    WorkoutPlanLogic.undoAdjustment(plan, today.toString())
+                }
+            }.onSuccess {
+                onMessage("已撤销今天的课表调整")
+            }.onFailure {
+                onMessage("撤销调整失败：${it.message}")
+            }
+        }
+    }
+
+    fun followProgress(enabled: Boolean, onMessage: (String) -> Unit = {}) {
+        val today = LocalDate.now()
+        viewModelScope.launch {
+            runCatching {
+                preferencesRepository.updateActiveWorkoutPlan { plan ->
+                    WorkoutPlanLogic.followProgress(scheduleFor(plan, today), enabled)
+                }
+            }.onSuccess {
+                onMessage(if (enabled) "已启用按训练进度" else "已关闭按训练进度")
+            }.onFailure {
+                onMessage("切换排期失败：${it.message}")
             }
         }
     }
@@ -538,11 +636,13 @@ class TrainViewModel(
             )
         }
 
-        val completedDatesIso = snapshot.recentCompletedSessions
-            .mapTo(mutableSetOf()) { session ->
+        val completedByDate = snapshot.recentCompletedSessions.groupBy(
+            keySelector = { session ->
                 val ts = session.finishedAtEpochMs ?: session.startedAtEpochMs
                 Instant.ofEpochMilli(ts).atZone(zone).toLocalDate().toString()
-            }
+            },
+            valueTransform = { session: WorkoutSession -> session.templateId },
+        )
         val todayIso = today.toString()
         val activePlanUi = activeWorkoutPlanRaw
             ?.let(WorkoutPlanLogic::parsePlan)
@@ -550,12 +650,17 @@ class TrainViewModel(
                 val schedule = WorkoutPlanLogic.resolveSchedule(
                     plan = plan,
                     todayIso = todayIso,
-                    completedDatesIso = completedDatesIso,
+                    completedDatesIso = completedByDate.keys,
+                    completedTemplates = completedByDate.mapValues { (_, ids) -> ids.toSet() },
                 )
                 val todayDay = schedule.todayDay
                 val todayTemplate = todayDay.templateId?.let { tid ->
                     templatesUi.firstOrNull { it.id == tid }
                 }
+                val missed = schedule.missed
+                val missedTemplate = missed?.templateId?.let { tid -> templatesUi.firstOrNull { it.id == tid } }
+                val tomorrow = schedule.tomorrow
+                val adjustment = plan.adjustments.lastOrNull { it.targetIso == todayIso }
                 ActivePlanUiModel(
                     planId = schedule.plan.id,
                     planName = schedule.plan.name,
@@ -580,6 +685,20 @@ class TrainViewModel(
                     todayExerciseCount = todayTemplate?.exerciseCount ?: 0,
                     nextWorkoutTemplateId = schedule.nextWorkoutTemplateId,
                     nextWorkoutLabel = schedule.nextWorkoutLabel,
+                    sourcePlan = plan,
+                    missedTemplateName = missed?.let { day ->
+                        missedTemplate?.name ?: day.shortLabel.takeUnless { day.isRestDay }
+                    },
+                    missedDateIso = missed?.dateIso,
+                    makeupPreview = missed?.let {
+                        val todayName = todayTemplate?.name ?: "休息"
+                        val tomorrowName = tomorrow?.shortLabel?.takeUnless { tomorrow.isRestDay } ?: "休息"
+                        "今天改练「${missedTemplate?.name ?: missed.shortLabel}」，原定的「$todayName」顺延。明天安排「$tomorrowName」。"
+                    },
+                    adjustmentLabel = adjustment?.let {
+                        if (it.slotKey == null) "今天已跳过漏练的一课" else "今天已补练漏掉的一课"
+                    },
+                    followProgress = plan.followProgress,
                 )
             }
 
