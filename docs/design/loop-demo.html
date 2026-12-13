@@ -1,0 +1,2810 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>LoopLog · 随心练</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #edeae4;
+      color: var(--ink);
+      --ink: #282822;
+      --paper: #faf9f5;
+      --card: #fff;
+      --dim: #75746e;
+      --line: #eeede7;
+      --accent: #dc552c;
+      font:
+        14px/1.5 "Segoe UI",
+        "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+    }
+    body.dark {
+      background: #171717;
+      --ink: #f8f5ea;
+      --paper: #242422;
+      --card: #32322f;
+      --dim: #bebbb0;
+      --line: #43433f;
+      --accent: #ff9066;
+      color-scheme: dark;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      border-radius: 14px;
+    }
+    button {
+      cursor: pointer;
+      background: none;
+      padding: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-weight: 600;
+      transition: filter 0.15s;
+    }
+    button:hover {
+      filter: brightness(0.94);
+      background-color: #8881;
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    svg {
+      width: 20px;
+      height: 20px;
+      vertical-align: middle;
+      flex: none;
+      stroke-width: 1.9;
+    }
+    header,
+    .row,
+    nav,
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header {
+      margin: 0 auto 24px;
+      width: 1542px;
+      padding: 0 6px;
+    }
+    header strong {
+      font-size: 25px;
+      letter-spacing: -1px;
+    }
+    header strong svg {
+      width: 38px;
+      height: 38px;
+      color: #ed6739;
+      stroke-width: 3;
+    }
+    header button,
+    .pill {
+      background: var(--card);
+      border-radius: 22px;
+      padding: 9px 14px;
+      font-size: 13px;
+    }
+    main {
+      margin: 0 auto;
+      display: flex;
+      width: max-content;
+      gap: 18px;
+    }
+    section {
+      width: 372px;
+      height: 802px;
+      background: var(--paper);
+      border-radius: 38px;
+      overflow: hidden;
+      position: relative;
+      box-shadow:
+        0 12px 30px #483b2210,
+        0 1px 3px #36291016;
+      border: 4px solid var(--card);
+      display: flex;
+      flex-direction: column;
+    }
+    .bar {
+      padding: 13px 23px 3px;
+      font-size: 13px;
+      font-weight: bold;
+      gap: 5px;
+    }
+    .bar svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2.5;
+    }
+    article {
+      overflow: auto;
+      scrollbar-width: none;
+      flex: 1;
+      padding: 0 16px 18px;
+    }
+    article::-webkit-scrollbar {
+      display: none;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 29px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    h3 {
+      font-size: 15px;
+    }
+    small,
+    .sub {
+      color: var(--dim);
+      font-size: 12px;
+      font-weight: 400;
+    }
+    small {
+      display: block;
+      margin-top: 3px;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+    }
+    .top {
+      margin: 11px 0 16px;
+    }
+    .top button svg,
+    header button svg {
+      width: 17px;
+    }
+    .card,
+    .hero {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 23px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px #48351705;
+    }
+    .hero {
+      color: #252a26;
+      position: relative;
+      overflow: hidden;
+      background: var(--tint);
+      padding: 19px;
+    }
+    .hero small,
+    .hero .sub {
+      color: #43493f;
+    }
+    .big {
+      font:
+        700 39px/1.25 "Segoe UI",
+        sans-serif;
+      letter-spacing: -1.6px;
+    }
+    .big span {
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+    nav {
+      margin: 0 13px 13px;
+      background: var(--card);
+      border-radius: 27px;
+      padding: 6px;
+      box-shadow: 0 4px 20px #4a392710;
+      justify-content: space-between;
+      gap: 0;
+    }
+    nav button {
+      flex: 1;
+      flex-direction: column;
+      font-size: 11px;
+      gap: 2px;
+      color: var(--dim);
+      border-radius: 22px;
+      padding: 6px 0;
+    }
+    nav svg {
+      width: 22px;
+      height: 22px;
+    }
+    .on {
+      background: var(--tint);
+      color: #242724;
+    }
+    .label {
+      margin: 18px 2px 11px;
+      justify-content: space-between;
+    }
+    .link {
+      color: var(--accent);
+      font-size: 13px;
+      padding: 3px;
+    }
+    .tile {
+      border-radius: 15px;
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      color: #37362e;
+      flex: none;
+    }
+    .tile svg {
+      width: 23px;
+      height: 23px;
+    }
+    .list {
+      padding: 0 15px;
+    }
+    .item {
+      width: 100%;
+      text-align: left;
+      padding: 13px 0;
+      display: flex;
+      gap: 11px;
+      border-radius: 0;
+      align-items: center;
+    }
+    .item + .item {
+      border-top: 1px solid var(--line);
+    }
+    .item > svg {
+      color: var(--dim);
+      width: 16px;
+    }
+    .primary,
+    .secondary {
+      display: flex;
+      background: #282a26;
+      color: white;
+      padding: 13px 8px;
+      border-radius: 16px;
+      width: 100%;
+      margin-top: 14px;
+      font-size: 15px;
+    }
+    .primary:hover {
+      background: #3e413a;
+    }
+    .dark aside .primary {
+      background: #ffae80;
+      color: #282822;
+    }
+    .secondary {
+      background: var(--line);
+      color: var(--ink);
+      margin-top: 8px;
+    }
+    .week {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      text-align: center;
+    }
+    .week button {
+      padding: 5px 0;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 13px;
+    }
+    .week small {
+      font-size: 11px;
+      margin: 0;
+    }
+    .week b,
+    .round {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 12px;
+    }
+    .week svg,
+    .round svg {
+      width: 17px;
+    }
+    .muted {
+      background: var(--line);
+      color: var(--dim);
+    }
+    .art {
+      position: absolute;
+      width: 145px;
+      height: 125px;
+      right: -2px;
+      top: 9px;
+      pointer-events: none;
+    }
+    .line {
+      height: 8px;
+      border-radius: 9px;
+      background: #ffffff94;
+      overflow: hidden;
+    }
+    .line div {
+      height: 100%;
+      background: #287456;
+      border-radius: 9px;
+    }
+    .chart {
+      width: 100%;
+      height: 94px;
+      overflow: visible;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--line);
+      padding: 4px;
+      border-radius: 15px;
+      margin-bottom: 14px;
+    }
+    .tabs button {
+      flex: 1;
+      padding: 7px;
+      font-size: 13px;
+    }
+    .selected {
+      background: var(--card);
+      box-shadow: 0 1px 4px #0001;
+    }
+    aside {
+      position: absolute;
+      inset: 0;
+      background: #17171257;
+      display: flex;
+      align-items: end;
+      z-index: 2;
+    }
+    footer {
+      background: var(--paper);
+      border-radius: 28px 28px 0 0;
+      padding: 18px;
+      max-height: 94%;
+      overflow: auto;
+      width: 100%;
+      scrollbar-width: none;
+    }
+    footer .top {
+      margin: 0 0 13px;
+    }
+    footer h2 {
+      font-size: 20px;
+    }
+    footer p {
+      margin: 10px 0;
+      color: var(--dim);
+      line-height: 1.7;
+    }
+    .choice {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 8px 0 16px;
+    }
+    .choice button {
+      background: var(--card);
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .choice .on {
+      background: var(--tint);
+    }
+    input {
+      background: var(--card);
+      padding: 12px;
+      width: 100%;
+      min-width: 0;
+      margin: 6px 0;
+      text-align: center;
+    }
+    .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 5px;
+      display: inline-block;
+      margin: 0 1px;
+    }
+    .toast {
+      position: absolute;
+      bottom: 88px;
+      left: 18px;
+      right: 18px;
+      background: #252521;
+      color: white;
+      padding: 12px 16px;
+      border-radius: 15px;
+      z-index: 4;
+    }
+    @media (max-width: 760px) {
+      header,
+      .bar {
+        display: none;
+      }
+      main,
+      section {
+        width: 100%;
+        height: 100dvh;
+        border: 0;
+        border-radius: 0;
+      }
+      article {
+        padding-top: 10px;
+      }
+      section {
+        max-width: 520px;
+        margin: auto;
+      }
+      nav {
+        margin-bottom: max(12px, env(safe-area-inset-bottom));
+      }
+    }
+    .item {
+      padding: 8px 0;
+    }
+    .label {
+      margin: 13px 2px 9px;
+    }
+    .top {
+      margin: 9px 0 13px;
+    }
+    .hero {
+      padding: 16px;
+    }
+    article {
+      padding-bottom: 4px;
+    }
+    .card {
+      margin-bottom: 10px;
+    }
+    section:nth-child(2) article > .hero {
+      padding-bottom: 10px;
+    }
+    article > .hero > .primary {
+      margin-top: 6px;
+    }
+    .chart {
+      height: 86px;
+    }
+    article > .card:last-child {
+      margin-bottom: 4px;
+    }
+    footer .item {
+      padding: 14px 0;
+    }
+    footer .label {
+      margin-bottom: 0;
+    }
+    .week button.on {
+      color: #282822;
+    }
+    body.dark .week button.on small {
+      color: #423d32;
+    }
+
+    :root {
+      --spring: cubic-bezier(0.2, 0.87, 0.3, 1.1);
+      --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+    }
+    body {
+      background:
+        radial-gradient(ellipse at 10% 0%, #ecf4ed, transparent 50%),
+        radial-gradient(ellipse at 86% 96%, #ebe6f6, transparent 50%), #f5efe7;
+      --paper: #f8f8f5;
+      --ink: #222822;
+      --dim: #727670;
+      font-family: "Segoe UI", "Microsoft Yahei UI", sans-serif;
+    }
+    body.dark {
+      background: #181918;
+    }
+    header {
+      height: 42px;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    header button {
+      box-shadow: 0 2px 4px #44372008;
+    }
+    header strong {
+      letter-spacing: -1.2px;
+    }
+    header strong svg {
+      color: #fa6c3c;
+      margin-right: 4px;
+    }
+    section {
+      border-radius: 40px;
+      box-shadow:
+        0 22px 42px -20px #2c241e32,
+        0 2px 6px #34282009;
+      border: 5px solid var(--card);
+      isolation: isolate;
+    }
+    section[data-tab="0"] {
+      --accent: #1b795a;
+    }
+    section[data-tab="1"] {
+      --accent: #bd4522;
+    }
+    section[data-tab="2"] {
+      --accent: #7351bd;
+    }
+    section[data-tab="3"] {
+      --accent: #935912;
+    }
+    .dark section {
+      --accent: var(--tint);
+    }
+    .top {
+      margin: 11px 2px 16px;
+    }
+    .bar {
+      padding-top: 11px;
+    }
+    .card,
+    .hero {
+      border-radius: 24px;
+      margin-bottom: 12px;
+      box-shadow: 0 3px 10px -5px #30261912;
+    }
+    .hero {
+      padding: 18px;
+      isolation: isolate;
+      background: linear-gradient(
+        115deg,
+        color-mix(in srgb, var(--tint), white 38%),
+        var(--tint)
+      );
+    }
+    [data-tab="1"] article > .hero {
+      background: linear-gradient(120deg, #ffe1bf, #ffad79 80%);
+      padding: 18px 17px 9px;
+    }
+    [data-tab="1"] article > .hero h1 {
+      font-size: 30px;
+      letter-spacing: 0;
+    }
+    .hero .primary {
+      box-shadow: 0 5px 12px -5px #3c230d70;
+      background: #292722;
+      margin-bottom: 4px;
+    }
+    .hero .row button {
+      font-size: 13px;
+    }
+    .hero .row button + button {
+      position: relative;
+    }
+    .hero .row button + button:before {
+      content: "";
+      position: absolute;
+      left: 0;
+      height: 13px;
+      width: 1px;
+      background: #42301a42;
+    }
+    article > .hero > .primary {
+      margin-top: 11px;
+    }
+    [data-tab="1"] article > .card:first-of-type {
+      padding: 12px;
+    }
+    .art {
+      width: 159px;
+      height: 133px;
+      right: -4px;
+      top: 1px;
+    }
+    .list {
+      padding: 2px 14px;
+    }
+    .item {
+      padding: 10px 0;
+      gap: 12px;
+    }
+    .tile {
+      width: 39px;
+      height: 39px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--color), white 35%) !important;
+    }
+    .round {
+      width: 26px;
+      height: 26px;
+    }
+    button,
+    .tile,
+    nav button svg {
+      transition:
+        transform 0.32s var(--spring),
+        background-color 0.28s,
+        color 0.28s,
+        box-shadow 0.28s;
+    }
+    button:active {
+      transform: scale(0.94);
+    }
+    .item:active {
+      transform: scale(0.976);
+    }
+    @media (hover: hover) {
+      .item:hover {
+        background: transparent;
+      }
+      .item:hover .tile {
+        transform: rotate(-7deg) scale(1.08);
+      }
+      .primary:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.16);
+      }
+      .week button:hover {
+        transform: translateY(-2px);
+      }
+      header button:hover,
+      .pill:hover {
+        transform: translateY(-2px);
+        background: var(--card);
+        box-shadow: 0 5px 14px #40342112;
+      }
+    }
+    nav {
+      padding: 5px;
+      margin: 2px 12px 12px;
+      position: relative;
+      isolation: isolate;
+      border-radius: 24px;
+      box-shadow:
+        0 4px 18px #44301b0c,
+        0 0 0 1px #9988770a;
+    }
+    nav button {
+      padding: 6px 0;
+      gap: 3px;
+    }
+    nav .on {
+      background: transparent;
+    }
+    nav:before {
+      content: "";
+      z-index: -1;
+      position: absolute;
+      inset: 5px auto 5px 5px;
+      width: calc(25% - 2.5px);
+      background: var(--tint);
+      border-radius: 20px;
+      transform: translateX(calc(100% * var(--index)));
+      transition:
+        transform 0.42s var(--spring),
+        background 0.38s;
+    }
+    .bar + article {
+      padding-bottom: 10px;
+    }
+    article > .top + .card:has(.week) {
+      padding: 12px 13px 11px;
+    }
+    .week b {
+      width: 26px;
+      height: 26px;
+    }
+    .week button {
+      gap: 4px;
+    }
+    .week .on {
+      border-radius: 16px;
+    }
+    .label {
+      margin: 14px 1px 10px;
+    }
+    .link svg {
+      width: 16px;
+      height: 16px;
+    }
+    [data-tab="0"] .hero {
+      background: linear-gradient(118deg, #d5f6e3, #9ee2ca);
+      padding: 16px 19px;
+    }
+    .ring {
+      width: 101px;
+      height: 101px;
+      position: absolute;
+      right: 18px;
+      top: 16px;
+      filter: drop-shadow(0 5px 5px #1c826621);
+    }
+    .ring circle + circle {
+      transition: stroke-dasharray 0.66s var(--ease);
+    }
+    .ring text {
+      font: bold 16px "Segoe UI";
+      letter-spacing: -0.7px;
+    }
+    .land {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 100%;
+      height: auto;
+      z-index: -1;
+    }
+    [data-tab="0"] .big {
+      margin: 4px 0 7px;
+      font-size: 42px;
+    }
+    .big span {
+      font-size: 15px;
+    }
+    .line div {
+      background: linear-gradient(90deg, #98d8ed, #43add8) !important;
+      transition: width 0.65s var(--ease);
+    }
+    .hydrate {
+      color: #1e6688;
+      background: #e1f4fc;
+      border-radius: 13px;
+      font-size: 13px;
+      padding: 9px 12px;
+    }
+    [data-tab="2"] .hero {
+      background: linear-gradient(140deg, #eae6ff, #c9c1fc);
+      padding: 16px 18px 13px;
+    }
+    .chart {
+      height: 102px;
+      display: block;
+    }
+    .tabs {
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+    .tabs button {
+      border-radius: 12px;
+    }
+    [data-tab="2"] .list .item {
+      padding: 12px 0;
+    }
+    [data-tab="3"] article > .hero {
+      padding: 18px 17px 33px;
+      background: linear-gradient(115deg, #ffedc5, #ffdb89);
+    }
+    [data-tab="3"] .week button {
+      padding: 7px 0;
+    }
+    [data-tab="3"] .card:last-child {
+      line-height: 2;
+    }
+    aside {
+      background: #181a1747;
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+    }
+    footer {
+      padding: 12px 18px 22px;
+      border-radius: 32px 32px 0 0;
+      box-shadow: 0 -8px 30px #2722180d;
+    }
+    footer:before {
+      content: "";
+      display: block;
+      width: 38px;
+      height: 4px;
+      border-radius: 6px;
+      background: #98968e59;
+      margin: 0 auto 12px;
+    }
+    footer .top button {
+      background: var(--card);
+      border-radius: 50%;
+    }
+    footer .top svg {
+      width: 17px;
+      height: 17px;
+    }
+    footer .top {
+      margin-bottom: 17px;
+    }
+    footer .card {
+      padding: 14px 16px;
+      border-radius: 19px;
+    }
+    footer .label {
+      margin-top: 10px;
+    }
+    .choice button {
+      padding: 10px 15px;
+      border: 1px solid #8079690c;
+    }
+    .choice .on {
+      box-shadow: inset 0 0 0 1px #ad5b2d26;
+    }
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr 1fr 22px 1fr;
+      align-items: center;
+      font-size: 14px;
+      gap: 6px;
+      padding: 13px 0;
+    }
+    .flow + .flow {
+      border-top: 1px solid var(--line);
+    }
+    .flow svg {
+      width: 16px;
+      color: var(--accent);
+    }
+    .flow b {
+      text-align: right;
+    }
+    .counter {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 4px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .counter .line {
+      flex: 1;
+      background: var(--line);
+    }
+    .counter .line div {
+      background: #f5894e !important;
+    }
+    [data-sheet="live"] footer {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .scroll {
+      overflow: auto;
+      scrollbar-width: none;
+      min-height: 60px;
+    }
+    .scroll button {
+      min-height: 40px;
+    }
+    .scroll .on {
+      background: #c2ecd7;
+      color: #17583c;
+    }
+    footer .secondary {
+      font-size: 14px;
+    }
+    .scroll .card {
+      margin-bottom: 9px;
+    }
+    @keyframes float {
+      0%,
+      100% {
+        transform: translateY(2px) rotate(-1.3deg);
+      }
+      50% {
+        transform: translateY(-4px) rotate(1.3deg);
+      }
+    }
+    @keyframes glint {
+      0%,
+      100% {
+        transform: scale(0.7);
+        opacity: 0.5;
+      }
+      50% {
+        transform: scale(1.1);
+        opacity: 1;
+      }
+    }
+    @keyframes breathe {
+      0%,
+      100% {
+        opacity: 0.8;
+        transform: scaleX(1);
+      }
+      50% {
+        opacity: 0.45;
+        transform: scaleX(0.84);
+      }
+    }
+    @keyframes drift {
+      from {
+        transform: translateX(-50%);
+      }
+      to {
+        transform: translateX(0);
+      }
+    }
+    .lift,
+    .shine,
+    .shade {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .lift {
+      animation: float 4.8s ease-in-out infinite;
+    }
+    .shine {
+      animation: glint 3s ease-in-out infinite;
+    }
+    .shade {
+      animation: breathe 4.8s ease-in-out infinite;
+    }
+    .land .wave {
+      animation: drift 19s linear infinite;
+      transform-box: fill-box;
+    }
+    @media (max-width: 760px) {
+      section {
+        border: 0;
+        border-radius: 0;
+      }
+      body {
+        background: var(--paper);
+      }
+      .top {
+        margin-top: 12px;
+      }
+      article {
+        padding-top: max(8px, env(safe-area-inset-top));
+      }
+      nav {
+        margin-bottom: max(12px, env(safe-area-inset-bottom));
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *:before,
+      *:after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    body {
+      background-attachment: fixed;
+    }
+    .bar + article {
+      padding-bottom: 4px;
+    }
+    article > .top {
+      margin-bottom: 13px;
+    }
+    article > .list .item {
+      padding: 8px 0;
+    }
+    article > .list {
+      padding-block: 0;
+    }
+    [data-tab="2"] article > .list .item {
+      padding: 8px 0;
+    }
+    [data-tab="2"] .chart {
+      height: 90px;
+    }
+    [data-tab="2"] article > .hero {
+      padding-block: 13px 10px;
+    }
+    [data-tab="2"] .tabs {
+      margin-bottom: 9px;
+    }
+    [data-tab="2"] article > .list {
+      margin-bottom: 6px;
+    }
+    [data-tab="3"] .week button {
+      padding: 5px 0;
+    }
+    .art {
+      right: 3px;
+      top: 3px;
+      width: 152px;
+      height: 129px;
+    }
+    .tile {
+      background: color-mix(
+        in srgb,
+        var(--color, #bde5f6),
+        white 35%
+      ) !important;
+    }
+    [data-tab="1"] article > .hero {
+      padding-top: 16px;
+      padding-bottom: 6px;
+    }
+    @media (max-width: 355px) {
+      .art {
+        width: 119px;
+      }
+      .ring {
+        width: 80px;
+        right: 9px;
+      }
+      .hero {
+        padding-inline: 13px;
+      }
+      .hero .row button {
+        font-size: 12px;
+      }
+      .big {
+        font-size: 35px;
+      }
+      .bar + article {
+        padding-inline: 11px;
+      }
+    }
+    @media (min-width: 761px) and (max-width: 980px) {
+      header > span {
+        display: none;
+      }
+      header {
+        justify-content: center;
+      }
+      header button {
+        padding: 7px 10px;
+      }
+    }
+
+    .clock {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 9px 12px;
+      background: #ffdfbf;
+      color: #492d1a;
+      border-radius: 16px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .clock strong {
+      font-size: 21px;
+      font-variant-numeric: tabular-nums;
+    }
+    .clock button {
+      background: #fffb;
+      padding: 9px;
+      font-size: 12px;
+    }
+    .cancel {
+      width: 100%;
+      color: var(--dim);
+      padding: 12px 0 0;
+      font-size: 13px;
+    }
+    .scroll button {
+      min-height: 45px;
+    }
+    [data-sheet="live"] .primary:disabled {
+      opacity: 0.55;
+    }
+    [data-sheet="live"] .scroll .on {
+      background: #b4ebd0;
+    }
+    [data-sheet="live"] footer .card:has(.on) {
+      box-shadow: inset 0 0 0 1px #64ac8a5e;
+    }
+    [data-sheet="live"] footer .top {
+      margin-bottom: 10px;
+    }
+    .route {
+      display: none;
+    }
+    @media (max-width: 760px) and (min-height: 810px) {
+      article {
+        padding-inline: 19px;
+      }
+      article > .top {
+        margin-bottom: 18px;
+      }
+      article > .list .item,
+      [data-tab="2"] article > .list .item {
+        padding-block: 12px;
+      }
+      article > .card,
+      article > .hero {
+        margin-bottom: 16px;
+      }
+      article > .label {
+        margin: 19px 2px 13px;
+      }
+      [data-tab="1"] article > .hero {
+        padding: 21px 19px 8px;
+      }
+      [data-tab="1"] article > .hero .row button {
+        min-height: 43px;
+      }
+      [data-tab="1"] article > .hero .primary {
+        margin-top: 15px;
+        min-height: 52px;
+      }
+      .art {
+        width: 166px;
+        height: 141px;
+        right: 8px;
+      }
+      [data-tab="2"] .chart {
+        height: 126px;
+      }
+      [data-tab="3"] .week button {
+        padding: 9px 0;
+      }
+      [data-tab="0"] article > .hero {
+        padding-block: 24px;
+      }
+      .ring {
+        top: 23px;
+      }
+      .route {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+        color: var(--dim);
+        font-size: 13px;
+        margin: 10px auto 0;
+      }
+      .route svg {
+        width: 16px;
+      }
+      .route b {
+        color: var(--ink);
+      }
+      nav button {
+        min-height: 57px;
+      }
+      .week button {
+        min-width: 38px;
+      }
+    }
+    @media (max-width: 360px) {
+      .clock {
+        gap: 5px;
+        padding: 6px;
+      }
+      .clock button {
+        padding: 8px 5px;
+      }
+      .clock strong {
+        font-size: 17px;
+      }
+    }
+
+    [data-sheet="live"] footer .scroll .card {
+      padding-block: 11px;
+    }
+    [data-sheet="live"] .scroll .card:last-child {
+      margin-bottom: 1px;
+    }
+    [data-sheet="live"] .scroll {
+      border-radius: 18px;
+    }
+    @media (min-width: 761px) {
+      [data-tab="1"] article > .list .item {
+        padding-block: 7px;
+      }
+    }
+    @media (max-width: 760px) and (min-height: 810px) {
+      .route {
+        margin-top: 14px;
+      }
+      .art {
+        right: 4px;
+        top: 7px;
+      }
+    }
+    @media (max-width: 390px) {
+      .art {
+        max-width: 44%;
+        right: 2px;
+      }
+    }
+  </style>
+  <header>
+    <strong
+      ><svg
+        class="lucide lucide-infinity"
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"
+        />
+      </svg>
+      LoopLog</strong
+    ><span class="sub grow" style="margin-left: 12px"
+      >交互预览　 /　 12 月 13 日 · 周日</span
+    ><button
+      onclick="
+        single = !single;
+        render();
+      "
+    >
+      切换视图</button
+    ><button onclick="render('replay')">重播动效</button
+    ><button onclick="act('setup')">
+      <svg
+        class="lucide lucide-sparkles"
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+        />
+        <path d="M20 2v4" />
+        <path d="M22 4h-4" />
+        <circle cx="4" cy="20" r="2" />
+      </svg>
+      新手制定计划</button
+    ><button onclick="toggle()">
+      <svg
+        class="lucide lucide-moon"
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+        />
+      </svg>
+      切换明暗</button
+    ><button onclick="location.reload()">
+      <svg
+        class="lucide lucide-rotate-ccw"
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+      重置演示
+    </button>
+  </header>
+  <main></main>
+  <script>
+    const logoIcons = [
+        "timer",
+        "activity",
+        "arrow-right",
+        "infinity",
+        "rotate-ccw",
+      ],
+      icons = {
+        filter:
+          '<svg\n  class="lucide lucide-filter"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" />\n</svg>\n',
+        ruler:
+          '<svg\n  class="lucide lucide-ruler"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z" />\n  <path d="m14.5 12.5 2-2" />\n  <path d="m11.5 9.5 2-2" />\n  <path d="m8.5 6.5 2-2" />\n  <path d="m17.5 15.5 2-2" />\n</svg>\n',
+        list: '<svg\n  class="lucide lucide-list"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3 5h.01" />\n  <path d="M3 12h.01" />\n  <path d="M3 19h.01" />\n  <path d="M8 5h13" />\n  <path d="M8 12h13" />\n  <path d="M8 19h13" />\n</svg>\n',
+        "chevron-right":
+          '<svg\n  class="lucide lucide-chevron-right"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m9 18 6-6-6-6" />\n</svg>\n',
+        "circle-check-big":
+          '<svg\n  class="lucide lucide-circle-check-big"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M21.801 10A10 10 0 1 1 17 3.335" />\n  <path d="m9 11 3 3L22 4" />\n</svg>\n',
+        wifi: '<svg\n  class="lucide lucide-wifi"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 20h.01" />\n  <path d="M2 8.82a15 15 0 0 1 20 0" />\n  <path d="M5 12.859a10 10 0 0 1 14 0" />\n  <path d="M8.5 16.429a5 5 0 0 1 7 0" />\n</svg>\n',
+        pill: '<svg\n  class="lucide lucide-pill"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7" />\n  <path d="m8.5 8.5 7 7" />\n</svg>\n',
+        section:
+          '<svg\n  class="lucide lucide-section"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M16 5a4 3 0 0 0-8 0c0 4 8 3 8 7a4 3 0 0 1-8 0" />\n  <path d="M8 19a4 3 0 0 0 8 0c0-4-8-3-8-7a4 3 0 0 1 8 0" />\n</svg>\n',
+        activity:
+          '<svg\n  class="lucide lucide-activity"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />\n</svg>\n',
+        star: '<svg\n  class="lucide lucide-star"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" />\n</svg>\n',
+        dumbbell:
+          '<svg\n  class="lucide lucide-dumbbell"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z" />\n  <path d="m2.5 21.5 1.4-1.4" />\n  <path d="m20.1 3.9 1.4-1.4" />\n  <path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z" />\n  <path d="m9.6 14.4 4.8-4.8" />\n</svg>\n',
+        layers:
+          '<svg\n  class="lucide lucide-layers"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />\n  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />\n  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />\n</svg>\n',
+        "battery-full":
+          '<svg\n  class="lucide lucide-battery-full"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M10 10v4" />\n  <path d="M14 10v4" />\n  <path d="M22 14v-4" />\n  <path d="M6 10v4" />\n  <rect x="2" y="6" width="16" height="12" rx="2" />\n</svg>\n',
+        footprints:
+          '<svg\n  class="lucide lucide-footprints"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0" />\n  <path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0" />\n  <path d="M16 17h4" />\n  <path d="M4 13h4" />\n</svg>\n',
+        play: '<svg\n  class="lucide lucide-play"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />\n</svg>\n',
+        sparkles:
+          '<svg\n  class="lucide lucide-sparkles"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />\n  <path d="M20 2v4" />\n  <path d="M22 4h-4" />\n  <circle cx="4" cy="20" r="2" />\n</svg>\n',
+        history:
+          '<svg\n  class="lucide lucide-history"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />\n  <path d="M3 3v5h5" />\n  <path d="M12 7v5l4 2" />\n</svg>\n',
+        x: '<svg\n  class="lucide lucide-x"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M18 6 6 18" />\n  <path d="m6 6 12 12" />\n</svg>\n',
+        moon: '<svg\n  class="lucide lucide-moon"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />\n</svg>\n',
+        "book-open":
+          '<svg\n  class="lucide lucide-book-open"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 5v16" />\n  <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />\n</svg>\n',
+        "flower-2":
+          '<svg\n  class="lucide lucide-flower-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1" />\n  <circle cx="12" cy="8" r="2" />\n  <path d="M12 10v12" />\n  <path d="M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5" />\n  <path d="M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5" />\n</svg>\n',
+        signal:
+          '<svg\n  class="lucide lucide-signal"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M2 20h.01" />\n  <path d="M7 20v-4" />\n  <path d="M12 20v-8" />\n  <path d="M17 20V8" />\n  <path d="M22 4v16" />\n</svg>\n',
+        save: '<svg\n  class="lucide lucide-save"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />\n  <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />\n  <path d="M7 3v4a1 1 0 0 0 1 1h7" />\n</svg>\n',
+        plus: '<svg\n  class="lucide lucide-plus"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 12h14" />\n  <path d="M12 5v14" />\n</svg>\n',
+        "heart-pulse":
+          '<svg\n  class="lucide lucide-heart-pulse"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" />\n  <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />\n</svg>\n',
+        percent:
+          '<svg\n  class="lucide lucide-percent"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <line x1="19" x2="5" y1="5" y2="19" />\n  <circle cx="6.5" cy="6.5" r="2.5" />\n  <circle cx="17.5" cy="17.5" r="2.5" />\n</svg>\n',
+        infinity:
+          '<svg\n  class="lucide lucide-infinity"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" />\n</svg>\n',
+        library:
+          '<svg\n  class="lucide lucide-library"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m16 6 4 14" />\n  <path d="M12 6v14" />\n  <path d="M8 8v12" />\n  <path d="M4 4v16" />\n</svg>\n',
+        "chart-no-axes-combined":
+          '<svg\n  class="lucide lucide-chart-no-axes-combined"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 16v5" />\n  <path d="M16 14.639V21" />\n  <path d="M20 10.656V21" />\n  <path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15" />\n  <path d="M4 18.463V21" />\n  <path d="M8 14.656V21" />\n</svg>\n',
+        "arrow-right":
+          '<svg\n  class="lucide lucide-arrow-right"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 12h14" />\n  <path d="m12 5 7 7-7 7" />\n</svg>\n',
+        check:
+          '<svg\n  class="lucide lucide-check"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20 6 9 17l-5-5" />\n</svg>\n',
+        "calendar-days":
+          '<svg\n  class="lucide lucide-calendar-days"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M8 2v3" />\n  <path d="M16 2v3" />\n  <rect x="3" y="3" width="18" height="18" rx="2" />\n  <path d="M3 9h18" />\n  <path d="M8 13h.01" />\n  <path d="M12 13h.01" />\n  <path d="M16 13h.01" />\n  <path d="M8 17h.01" />\n  <path d="M12 17h.01" />\n  <path d="M16 17h.01" />\n</svg>\n',
+        link: '<svg\n  class="lucide lucide-link"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" />\n  <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" />\n  <path d="m9 15 6-6" />\n</svg>\n',
+        "glass-water":
+          '<svg\n  class="lucide lucide-glass-water"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z" />\n  <path d="M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0" />\n</svg>\n',
+        "calendar-range":
+          '<svg\n  class="lucide lucide-calendar-range"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect x="3" y="3" width="18" height="18" rx="2" />\n  <path d="M16 2v3" />\n  <path d="M3 9h18" />\n  <path d="M8 2v3" />\n  <path d="M17 13h-6" />\n  <path d="M13 17H7" />\n  <path d="M7 13h.01" />\n  <path d="M17 17h.01" />\n</svg>\n',
+        "rotate-ccw":
+          '<svg\n  class="lucide lucide-rotate-ccw"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />\n  <path d="M3 3v5h5" />\n</svg>\n',
+        "refresh-cw":
+          '<svg\n  class="lucide lucide-refresh-cw"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />\n  <path d="M21 3v5h-5" />\n  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />\n  <path d="M8 16H3v5" />\n</svg>\n',
+        timer:
+          '<svg\n  class="lucide lucide-timer"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <line x1="10" x2="14" y1="2" y2="2" />\n  <line x1="12" x2="15" y1="14" y2="11" />\n  <circle cx="12" cy="14" r="8" />\n</svg>\n',
+        scale:
+          '<svg\n  class="lucide lucide-scale"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M12 3v18" />\n  <path d="m19 8 3 8a5 5 0 0 1-6 0zV7" />\n  <path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" />\n  <path d="m5 8 3 8a5 5 0 0 1-6 0zV7" />\n  <path d="M7 21h10" />\n</svg>\n',
+        settings:
+          '<svg\n  class="lucide lucide-settings"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />\n  <circle cx="12" cy="12" r="3" />\n</svg>\n',
+        "circle-check":
+          '<svg\n  class="lucide lucide-circle-check"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="10" />\n  <path d="m16 9-5.5 5.5L8 12" />\n</svg>\n',
+      },
+      i = (k) => icons[k] || "",
+      tabs = ["习惯", "训记", "身体", "轨迹"],
+      colors = ["#bcead4", "#ffbc90", "#d8d3fa", "#ffe49c", "#bee3f6"],
+      symbols = [
+        "circle-check-big",
+        "dumbbell",
+        "chart-no-axes-combined",
+        "calendar-days",
+      ];
+    const btn = (a, t, c = "") =>
+        '<button class="' +
+        c +
+        '" onclick="act(\'' +
+        a +
+        "')\">" +
+        t +
+        "</button>",
+      row = (t, c = "") => '<div class="row ' + c + '">' + t + "</div>",
+      grow = (t) => '<div class="grow">' + t + "</div>",
+      sub = (t) => "<small>" + t + "</small>",
+      card = (t, c = "") => '<div class="card ' + c + '">' + t + "</div>",
+      title = (t, r = "") => row("<h2>" + t + "</h2>" + r, "label"),
+      item = (k, t, s, a, c = 0, r = i("chevron-right")) =>
+        btn(
+          a,
+          '<span class="tile" style="--color:' +
+            colors[c] +
+            '">' +
+            i(k) +
+            "</span>" +
+            grow(t + sub(s)) +
+            r,
+          "item",
+        ),
+      pri = (a, t) => btn(a, t, "primary"),
+      sec = (a, t) => btn(a, t, "secondary"),
+      label = (a, t) => btn(a, t, "link"),
+      hero = (t) => '<div class="hero">' + t + "</div>";
+    let page = 1,
+      modal = "",
+      single = false,
+      zoom = 1,
+      notice = "",
+      timer,
+      water = 1250,
+      habits = ["晨间散步", "阅读 20 分钟", "冥想", "力量训练", "23 点前睡觉"],
+      checks = [1, 1, 1, 0, 0],
+      weight = 66.8,
+      period = 0,
+      filter = 0,
+      date = 13,
+      day = 5,
+      swap = -1,
+      done = false,
+      course = "背部训练",
+      plan = "推拉腿循环",
+      mode = "每周固定",
+      queue = ["推", "休", "腿", "休", "推", "拉", "腿"],
+      undo,
+      answers = [0, 0, 1, 1, 0, 0],
+      sets = {},
+      live = false,
+      changed = false;
+    const original = () => queue[5] == "拉" && !live && !done && !changed,
+      names = {
+        推: "胸肩训练",
+        拉: "背部训练",
+        腿: "腿部训练",
+        休: "休息日",
+        全: "全身训练",
+      },
+      count = () => checks.filter(Boolean).length;
+    function habitsPage() {
+      return (
+        hero(
+          hills(true) +
+            row(
+              grow(
+                '<b>今日进度</b><div class="big">' +
+                  count() +
+                  " <span>/ " +
+                  habits.length +
+                  " 项</span></div>",
+              ) +
+                '<svg class="ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="33" fill="none" stroke="#ffffff99" stroke-width="9"/><circle cx="40" cy="40" r="33" fill="none" stroke="#287456" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="' +
+                (100 * count()) / habits.length +
+                ' 100" transform="rotate(-90 40 40)"/><text x="40" y="46" text-anchor="middle" fill="#1b604b">' +
+                Math.round((100 * count()) / habits.length) +
+                "%</text></svg>",
+            ) +
+            sub(
+              "连续记录 18 天　·　今天还剩 " +
+                (habits.length - count()) +
+                " 项",
+            ),
+        ) +
+        card(
+          row(
+            '<span class="tile" style="background:#ccebf9">' +
+              i("glass-water") +
+              "</span>" +
+              grow("<b>喝水</b>" + sub(water + " / 2,000 ml")) +
+              btn("water", "+ 250 ml", "hydrate"),
+          ) +
+            '<div class="line" style="margin-top:14px;background:#e1f2fc"><div style="background:#60adce;width:' +
+            Math.min(100, water / 20) +
+            '%"></div></div>',
+        ) +
+        title("每日习惯", sub("周日 · 12 月 13 日")) +
+        card(
+          habits
+            .map((h, j) =>
+              item(
+                ["footprints", "book-open", "flower-2", "dumbbell", "moon"][
+                  j
+                ] || "star",
+                h,
+                j == 3
+                  ? done
+                    ? "已完成"
+                    : "去开练 ›"
+                  : "连续 " + [12, 8, 5, 0, 6][j % 5] + " 天",
+                j == 3 ? "tab1" : "check" + j,
+                [0, 3, 2, 1, 4][j % 5],
+                '<span class="round" style="' +
+                  (checks[j]
+                    ? "background:#30795d;color:white"
+                    : "border:2px dashed #bbbcb3") +
+                  '">' +
+                  (checks[j] ? i("check") : "") +
+                  "</span>",
+              ),
+            )
+            .join(""),
+          "list",
+        )
+      );
+    }
+    const art = `<svg class="art" viewBox="0 0 180 144" aria-hidden="true">
+<defs>
+<linearGradient id="grip" x2="0" y2="1"><stop stop-color="#b38c66"/><stop offset=".25" stop-color="#fffdf0"/><stop offset=".5" stop-color="#f0dfc4"/><stop offset=".8" stop-color="#ab927a"/><stop offset="1" stop-color="#785541"/></linearGradient>
+<linearGradient id="rim" x2=".1" y2="1"><stop stop-color="#24221e"/><stop offset=".12" stop-color="#66625c"/><stop offset=".28" stop-color="#3f3d38"/><stop offset=".76" stop-color="#23211e"/><stop offset="1" stop-color="#121211"/></linearGradient>
+<linearGradient id="plate" x2=".5" y2="1"><stop stop-color="#706b65"/><stop offset=".25" stop-color="#433f3a"/><stop offset=".86" stop-color="#24221f"/><stop offset="1" stop-color="#36332f"/></linearGradient>
+<filter id="haze"><feGaussianBlur stdDeviation="3"/></filter></defs>
+<ellipse class="shade" cx="89" cy="122" rx="55" ry="6" fill="#b9511a" opacity=".5" filter="url(#haze)"/>
+<g class="lift"><g transform="translate(90 70) rotate(-29)">
+<rect x="-78" y="-10" width="158" height="20" rx="6" fill="url(#grip)"/>
+<path d="M-25 0h50" stroke="#715d4938" stroke-width="17" stroke-dasharray="1 3"/>
+${[-64, -45, 30, 49].map((x, j) => `<g transform="translate(${x} 0) scale(1 ${j == 0 || j == 3 ? 0.8 : 1})"><rect x="-11" y="-42" width="40" height="84" rx="17" fill="url(#rim)"/><ellipse cx="14" rx="17" ry="42" fill="url(#plate)" stroke="#141311" stroke-width=".8"/><ellipse cx="15" rx="12" ry="33" fill="none" stroke="#88817b" stroke-opacity=".5" stroke-width="1.2"/>${j == 3 ? '<rect x="13" y="-13" width="12" height="26" rx="5" fill="url(#grip)"/><ellipse cx="25" rx="6" ry="13" fill="#f9e8d0"/><ellipse cx="25" rx="3" ry="7" fill="#554635"/>' : ""}</g>`).join("")}
+<rect x="-22" y="-10" width="34" height="20" fill="url(#grip)"/><path d="M-20 0h32" stroke="#48372e45" stroke-width="17" stroke-dasharray="1 3"/></g></g>
+<path class="shine" d="M39 16q1 12 12 13-11 1-12 13-1-12-12-13 11-1 12-13" fill="#fffbed"/>
+<path class="shine" style="animation-delay:-1.5s" d="M145 90q1 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10" fill="#fffbed"/></svg>`;
+    function hills(green) {
+      return (
+        '<svg class="land" viewBox="0 0 330 68" aria-hidden="true"><path fill="' +
+        (green ? "#81d6ac" : "#f6b947") +
+        '" opacity=".53" d="M0 59Q50 50 128 60T244 41T330 26V68H0Z"/><g class="wave" fill="' +
+        (green ? "#51bc9e" : "#ed9235") +
+        '" opacity=".39"><path d="M0 60Q41 48 82.5 60T165 60T247.5 60T330 60T412.5 60T495 60T577.5 60T660 60V68H0Z"/></g></svg>'
+      );
+    }
+    function graph(values) {
+      const path = values.reduce((d, v, j) => {
+        if (!j) return "M0 " + v;
+        let w = 286 / (values.length - 1),
+          x = (j - 0.5) * w;
+        return (
+          d +
+          " C" +
+          x +
+          " " +
+          values[j - 1] +
+          "," +
+          x +
+          " " +
+          v +
+          "," +
+          j * w +
+          " " +
+          v
+        );
+      }, "");
+      return `<svg class="chart" viewBox="0 0 286 96"><defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="#8467eb" stop-opacity=".36"/><stop offset="1" stop-color="#8467eb" stop-opacity="0"/></linearGradient></defs><path d="M0 20H286M0 50H286M0 80H286" stroke="#988cc055" stroke-dasharray="3 5"/><path class="area" d="${path}V96H0Z" fill="url(#area)"/><path class="curve" d="${path}" stroke="#7252c7" stroke-width="3.4" fill="none" pathLength="1"/><circle cx="286" cy="${values.at(-1)}" r="6" fill="#7454cb" stroke="white" stroke-width="3"/></svg>`;
+    }
+    function train() {
+      let missed = original(),
+        rest = queue[6] == "休" && !missed,
+        now = live || done ? course : missed ? "背部训练" : names[queue[6]];
+      return (
+        card(
+          row(
+            grow("<h3>12 月 7 日 – 13 日</h3>") +
+              label("plan", "调整课表 " + i("chevron-right")),
+          ) +
+            '<div class="week" style="margin-top:11px">' +
+            queue
+              .map((q, j) =>
+                btn(
+                  "day" + j,
+                  sub("一二三四五六今"[j]) +
+                    "<strong>" +
+                    (7 + j) +
+                    '</strong><b style="background:' +
+                    (j == 6
+                      ? "#292924;color:#fff"
+                      : j < 5 && q != "休"
+                        ? "#c8ecd8;color:#256548"
+                        : j == 5 && missed
+                          ? "#ffe0cf;color:#bc4721"
+                          : "var(--line)") +
+                    '">' +
+                    ((j < 5 && q != "休") || (j == 6 && done)
+                      ? i("check")
+                      : q) +
+                    "</b>",
+                  j == 6 ? "on" : "",
+                ),
+              )
+              .join("") +
+            "</div>",
+        ) +
+        hero(
+          art +
+            '<b style="font-size:13px">' +
+            (done
+              ? "今日已完成"
+              : live
+                ? "正在训练"
+                : missed
+                  ? "昨天漏练 · 建议补上"
+                  : rest
+                    ? "今天休息"
+                    : "今日训练") +
+            '</b><h1 style="margin:8px 0 2px">' +
+            now +
+            "</h1>" +
+            sub(
+              rest
+                ? "给自己一点恢复时间"
+                : moves(now).length +
+                    " 个动作　·　约 " +
+                    (changed && plan.includes("全身")
+                      ? [25, 45, 60][answers[3]]
+                      : 45) +
+                    " 分钟",
+            ) +
+            '<div style="height:9px"></div>' +
+            pri(
+              done
+                ? "result"
+                : live
+                  ? "live"
+                  : missed
+                    ? "make"
+                    : rest
+                      ? "templates"
+                      : "start",
+              i(done ? "circle-check" : rest ? "dumbbell" : "play") +
+                (done
+                  ? "查看训练记录"
+                  : live
+                    ? "继续训练"
+                    : missed
+                      ? "今天补练背部"
+                      : rest
+                        ? "自选训练"
+                        : "开始训练"),
+            ) +
+            (!done && !live
+              ? row(
+                  btn(
+                    missed ? "start" : "templates",
+                    missed ? "按原计划练腿" : "换个训练",
+                    "grow",
+                  ) + btn("rest", "今天休息", "grow"),
+                  "",
+                )
+              : ""),
+        ) +
+        title("我的训练", label("setup", i("sparkles") + " 帮我排计划")) +
+        card(
+          item(
+            "calendar-range",
+            plan,
+            (custom ? "下次 · " + custom : mode) +
+              " · " +
+              (done ? "本周完成 4 次" : "本周完成 3 次"),
+            "plan",
+            1,
+          ) +
+            item("layers", "训练模板", "全身、推、拉、腿", "templates", 2) +
+            item("history", "训练记录", "查看历史和统计", "history", 0),
+          "list",
+        ) +
+        '<div class="route">' +
+        (missed
+          ? "若今天补练 <b>背部</b>" + i("arrow-right") + "明天练 <b>腿部</b>"
+          : custom
+            ? "下一课 · " + custom
+            : "按当前课表继续") +
+        "</div>"
+      );
+    }
+    function bodyPage() {
+      let data = [
+        [24, 31, 23, 40, 39, 55, 61],
+        [19, 38, 31, 50, 43, 62, 50, 69, 61, 75],
+        [12, 28, 19, 46, 59, 48, 69, 72],
+      ];
+      return (
+        '<div class="tabs">' +
+        ["近 7 天", "近 30 天", "近 90 天"]
+          .map((x, j) => btn("range" + j, x, j == period ? "selected" : ""))
+          .join("") +
+        "</div>" +
+        hero(
+          '<b>体重</b><div class="big">' +
+            weight.toFixed(1) +
+            " <span>kg</span></div>" +
+            sub(
+              "较期初 " +
+                (weight - [67.4, 68.1, 69.5][period]).toFixed(1) +
+                " kg",
+            ) +
+            graph(data[period]) +
+            row(grow(sub(["12/07", "11/14", "09/15"][period])) + sub("12/13")),
+        ) +
+        title("身体指标", label("body", i("plus") + " 记录")) +
+        card(
+          item(
+            "scale",
+            "身体质量指数",
+            "BMI",
+            "body",
+            2,
+            "<strong>" + (weight / 3.0625).toFixed(1) + "</strong>",
+          ) +
+            item("percent", "体脂率", "12 月 13 日", "body", 1, fat + " %") +
+            item("ruler", "腰围", "12 月 13 日", "body", 0, waist + " cm") +
+            item(
+              "heart-pulse",
+              "静息心率",
+              "12 月 13 日",
+              "body",
+              3,
+              bpm + " bpm",
+            ),
+          "list",
+        ) +
+        row(
+          grow(sub("手表 · 最近同步于 08:30")) +
+            label("sync", i("refresh-cw") + " 同步"),
+        )
+      );
+    }
+    let fat = 18.6,
+      waist = 76,
+      bpm = 62;
+    function track() {
+      let trained = [1, 3, 5, 7, 9, 11, ...(done ? [13] : [])],
+        n = trained.includes(date),
+        today = date == 13;
+      return (
+        hero(
+          hills(false) +
+            row(
+              ["记录天数", "完成训练", "体重变化"]
+                .map((x, j) =>
+                  grow(
+                    '<h2 style="font-size:23px">' +
+                      [
+                        "13 天",
+                        trained.length + " 次",
+                        (weight - 68).toFixed(1) + " kg",
+                      ][j] +
+                      "</h2>" +
+                      sub(x),
+                  ),
+                )
+                .join(""),
+            ),
+        ) +
+        card(
+          row(grow("<h2>2026 年 12 月</h2>") + label("date13", "回到今天")) +
+            '<div class="week" style="margin:15px 0 8px">' +
+            [..."一二三四五六日"].map(sub).join("") +
+            "<div></div>" +
+            Array.from({ length: 31 }, (_, j) => {
+              let d = j + 1;
+              return btn(
+                "date" + d,
+                d +
+                  '<div style="height:6px;line-height:0">' +
+                  [d <= 13, trained.includes(d), [2, 6, 8, 10, 13].includes(d)]
+                    .map((show, k) =>
+                      show && (!filter || filter == k + 1)
+                        ? '<span class="dot" style="background:' +
+                          ["#42a782", "#f27c42", "#9273d9"][k] +
+                          '"></span>'
+                        : "",
+                    )
+                    .join("") +
+                  "</div>",
+                d == date ? "on" : "",
+              );
+            }).join("") +
+            "</div>" +
+            row(
+              ["全部", "习惯", "训记", "身体"]
+                .map((x, j) =>
+                  btn(
+                    "filter" + j,
+                    (j
+                      ? '<span class="dot" style="background:' +
+                        ["", "#42a782", "#f27c42", "#9273d9"][j] +
+                        '"></span>'
+                      : "") + x,
+                    "grow " + (j == filter ? "muted" : ""),
+                  ).replace(
+                    'class="',
+                    'style="font-size:12px;padding:6px 0" class="',
+                  ),
+                )
+                .join(""),
+            ),
+        ) +
+        title("12 月 " + date + " 日" + (today ? " · 今天" : "")) +
+        card(
+          date > 13
+            ? "暂无记录"
+            : [
+                !filter || filter == 1
+                  ? "习惯打卡　" + (today ? count() : 4) + " 项"
+                  : "",
+                (!filter || filter == 2) && n
+                  ? "完成" +
+                    (today ? course : date == 9 ? "腿部训练" : "胸肩训练")
+                  : "",
+                (!filter || filter == 3) && [2, 6, 8, 10, 13].includes(date)
+                  ? "体重　" + (today ? weight : 67.4) + " kg"
+                  : "",
+              ]
+                .filter(Boolean)
+                .join("<br>") || "暂无记录",
+        )
+      );
+    }
+    function render(action = "", previous = "") {
+      let mobile = innerWidth <= 760,
+        one = mobile || single;
+      zoom = mobile
+        ? 1
+        : Math.min(
+            (innerWidth - 30) / (one ? Math.min(innerWidth - 30, 880) : 1542),
+            (innerHeight - 24) / 866,
+            1.15,
+          );
+      document.body.style.zoom = zoom;
+      document.body.style.paddingTop = mobile
+        ? 0
+        : Math.max(6, (innerHeight / zoom - 866) / 2) + "px";
+      document.querySelector("header").style.width = one
+        ? "min(880px,96%)"
+        : "1542px";
+      const html = (one ? [page] : [0, 1, 2, 3])
+        .map(
+          (j) =>
+            '<section data-tab="' +
+            j +
+            '" style="--index:' +
+            j +
+            ";--tint:" +
+            colors[j] +
+            '"><div class="bar">' +
+            grow("9:41") +
+            i("signal") +
+            i("wifi") +
+            i("battery-full") +
+            "</div><article>" +
+            row(
+              grow("<h1>" + tabs[j] + "</h1>") +
+                btn(
+                  ["add", "templates", "body", "settings"][j],
+                  i(["plus", "library", "plus", "settings"][j]) +
+                    ["新建", "动作库", "记录", ""][j],
+                  "pill",
+                ),
+              "top",
+            ) +
+            [habitsPage, train, bodyPage, track][j]() +
+            "</article><nav>" +
+            tabs
+              .map((x, k) =>
+                btn("tab" + k, i(symbols[k]) + x, k == j ? "on" : ""),
+              )
+              .join("") +
+            "</nav>" +
+            (page == j && modal ? sheet() : "") +
+            (page == j && notice
+              ? '<div class="toast">' + notice + "</div>"
+              : "") +
+            "</section>",
+        )
+        .join("");
+      draw(html, action, previous);
+    }
+    let restUntil = 0,
+      startedAt = 0;
+    function fmt(seconds) {
+      return [Math.floor(seconds / 60), seconds % 60]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":");
+    }
+    function clockMarkup() {
+      const now = Date.now(),
+        left = Math.max(0, Math.ceil((restUntil - now) / 1000));
+      return (
+        '<div class="clock">' +
+        i(left ? "timer" : "activity") +
+        grow(left ? "组间休息" : "训练计时") +
+        "<strong>" +
+        fmt(left || Math.floor((now - startedAt) / 1000)) +
+        "</strong>" +
+        (left
+          ? btn("extend", "+15 秒") + btn("skiprest", "跳过")
+          : btn("resttime", "休息 60 秒")) +
+        "</div>"
+      );
+    }
+    setInterval(() => {
+      const clock = document.querySelector("aside:not([inert]) .clock");
+      if (clock && live && modal === "live") {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = clockMarkup();
+        patch(clock, tmp.firstChild);
+      }
+    }, 500);
+    let drag;
+    document.addEventListener(
+      "touchstart",
+      (e) => {
+        const el = e.target.closest("footer");
+        if (
+          el &&
+          e.touches.length === 1 &&
+          e.touches[0].clientY - el.getBoundingClientRect().top < 65
+        )
+          drag = { el, y: e.touches[0].clientY };
+      },
+      { passive: true },
+    );
+    document.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!drag) return;
+        const dy = Math.max(0, e.touches[0].clientY - drag.y);
+        if (dy > 5 && e.cancelable) e.preventDefault();
+        if (!reduce.matches)
+          drag.el.style.transform = "translateY(" + dy + "px)";
+      },
+      { passive: false },
+    );
+    document.addEventListener("touchend", (e) => {
+      if (!drag) return;
+      const { el, y } = drag;
+      drag = null;
+      const dy = e.changedTouches[0].clientY - y;
+      if (dy > 85) {
+        act("close");
+        return;
+      }
+      el.style.transform = "";
+      if (dy > 5)
+        animate(
+          el,
+          [{ transform: "translateY(" + dy + "px)" }, { transform: "none" }],
+          225,
+        );
+    });
+    document.addEventListener("touchcancel", () => {
+      if (drag) drag.el.style.transform = "";
+      drag = null;
+    });
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    function animate(
+      el,
+      frames,
+      duration = 380,
+      delay = 0,
+      easing = "cubic-bezier(.18,.75,.24,1)",
+    ) {
+      if (!el || reduce.matches) return;
+      return el.animate(frames, { duration, delay, easing, fill: "backwards" });
+    }
+    function appear(el, n = 0) {
+      animate(
+        el,
+        [
+          { opacity: 0, transform: "translateY(14px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        460,
+        n,
+      );
+    }
+    function pop(el) {
+      animate(
+        el,
+        [
+          { transform: "scale(.83)" },
+          { transform: "scale(1.09)", offset: 0.52 },
+          { transform: "scale(1)" },
+        ],
+        400,
+      );
+    }
+    function confetti(el) {
+      if (!el || reduce.matches) return;
+      const host = el.closest("section"),
+        x = el.getBoundingClientRect(),
+        y = host.getBoundingClientRect();
+      for (let j = 0; j < 14; j++) {
+        const p = document.createElement("span"),
+          a = (j * Math.PI) / 7,
+          r = 29 + Math.random() * 30;
+        p.style.cssText =
+          "position:absolute;pointer-events:none;z-index:8;border-radius:2px;width:5px;height:8px;background:" +
+          colors[j % 5] +
+          ";left:" +
+          ((x.left + x.width / 2 - y.left) / zoom - 7) +
+          "px;top:" +
+          ((x.top + x.height / 2 - y.top) / zoom - 9) +
+          "px";
+        host.append(p);
+        animate(
+          p,
+          [
+            { opacity: 1, transform: "scale(.3)" },
+            {
+              opacity: 1,
+              transform:
+                "translate(" +
+                r * Math.sin(a) +
+                "px," +
+                (r * Math.cos(a) - 22) +
+                "px) rotate(120deg)",
+              offset: 0.55,
+            },
+            {
+              opacity: 0,
+              transform:
+                "translate(" +
+                1.45 * r * Math.sin(a) +
+                "px," +
+                (r * Math.cos(a) + 8) +
+                "px) rotate(240deg)",
+            },
+          ],
+          670,
+        ).onfinish = () => p.remove();
+      }
+    }
+    function ink(root) {
+      animate(
+        root.querySelector(".curve"),
+        [{ strokeDasharray: "0 1" }, { strokeDasharray: "1 1" }],
+        830,
+      );
+      animate(
+        root.querySelector(".area"),
+        [{ opacity: 0 }, { opacity: 1 }],
+        600,
+        160,
+      );
+      appear(root.querySelector(".chart circle"), 400);
+    }
+    function entrance(root) {
+      root.querySelectorAll("section").forEach((s, j) => {
+        s.querySelectorAll("article>*,nav").forEach((e, k) =>
+          appear(e, j * 65 + k * 55),
+        );
+        let ring = s.querySelector(".ring circle+circle");
+        if (ring)
+          animate(
+            ring,
+            [
+              { strokeDasharray: "0 100" },
+              { strokeDasharray: ring.getAttribute("stroke-dasharray") },
+            ],
+            950,
+            130,
+          );
+        let bar = s.querySelector(".line div");
+        if (bar)
+          animate(bar, [{ width: "0%" }, { width: bar.style.width }], 800, 250);
+      });
+      ink(root);
+    }
+    // Keep existing nodes, scroll offsets, input focus and running animations when the view changes.
+    function patch(node, next) {
+      if (node.isEqualNode(next)) return;
+      if (
+        node.nodeName === "ASIDE" &&
+        node.dataset.sheet !== next.dataset.sheet
+      ) {
+        node.replaceWith(next.cloneNode(true));
+        return;
+      }
+      if (
+        node.nodeName !== next.nodeName ||
+        node.namespaceURI !== next.namespaceURI
+      ) {
+        node.replaceWith(next.cloneNode(true));
+        return;
+      }
+      if (node.nodeType === 3) {
+        node.data = next.data;
+        return;
+      }
+      for (const name of node.getAttributeNames())
+        if (!next.hasAttribute(name)) node.removeAttribute(name);
+      for (const { name, value } of next.attributes)
+        if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+      while (node.childNodes.length > next.childNodes.length)
+        node.lastChild.remove();
+      next.childNodes.forEach((v, j) =>
+        node.childNodes[j]
+          ? patch(node.childNodes[j], v)
+          : node.append(v.cloneNode(true)),
+      );
+    }
+    function draw(html, action, previous) {
+      const main = document.querySelector("main"),
+        temp = document.createElement("main");
+      temp.innerHTML = html;
+      let old = main.querySelector("section"),
+        first = !old,
+        oldIndex = Number(old?.dataset.tab),
+        switched = main.children.length !== temp.children.length;
+      main.querySelectorAll("aside[inert]").forEach((e) => e.remove());
+      const exit = main.querySelector("aside");
+      if (exit && !modal && !reduce.matches && !switched) {
+        const copy = exit.cloneNode(true);
+        copy.inert = true;
+        copy.style.pointerEvents = "none";
+        const host = exit.closest("section");
+        copy.querySelector("footer").scrollTop =
+          exit.querySelector("footer").scrollTop;
+        setTimeout(() => {
+          host.append(copy);
+          animate(
+            copy.querySelector("footer"),
+            [
+              {
+                transform:
+                  copy.querySelector("footer").style.transform || "none",
+              },
+              { transform: "translateY(100%)" },
+            ],
+            240,
+          );
+          animate(copy, [{ opacity: 1 }, { opacity: 0 }], 240).onfinish = () =>
+            copy.remove();
+        }, 0);
+      }
+      if (switched) main.replaceChildren(...temp.children);
+      else patch(main, temp);
+      const s =
+        main.querySelector('[data-tab="' + page + '"]') || main.firstChild;
+      const f = s.querySelector("footer"),
+        target = [...s.querySelectorAll("button")].find(
+          (el) => el.getAttribute("onclick") === `act('${action}')`,
+        );
+      if (first || switched || action === "replay") entrance(main);
+      else if (action.startsWith("tab") && oldIndex !== page) {
+        s.querySelector("article").scrollTop = 0;
+        animate(
+          s.querySelector("article"),
+          [
+            {
+              opacity: 0.12,
+              transform:
+                "translateX(" + Math.sign(page - oldIndex) * 32 + "px)",
+            },
+            { opacity: 1, transform: "none" },
+          ],
+          360,
+        );
+        pop(s.querySelector("nav .on svg"));
+        if (page === 2) ink(s);
+      }
+      if (modal && previous !== modal && f) {
+        f.scrollTop = 0;
+        if (!previous) {
+          animate(
+            s.querySelector("aside"),
+            [{ opacity: 0 }, { opacity: 1 }],
+            280,
+          );
+          animate(
+            f,
+            [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
+            425,
+          );
+        } else
+          animate(
+            f,
+            [
+              { opacity: 0.45, transform: "translateY(19px)" },
+              { opacity: 1, transform: "none" },
+            ],
+            330,
+          );
+        f.querySelectorAll(".flow,.card,.choice").forEach((e, k) =>
+          appear(e, 70 + 40 * k),
+        );
+        if (modal === "result") {
+          pop(f.querySelector(".hero"));
+          confetti(f.querySelector(".hero"));
+        }
+      }
+      if (action.startsWith("check") || action === "finish") {
+        const check = main.querySelector(
+          '[data-tab="0"] .list .item:nth-child(' +
+            (action === "finish" ? 4 : 1 + Number(action.slice(5))) +
+            ") .round",
+        );
+        pop(check);
+        pop(main.querySelector(".ring text"));
+        if (check?.querySelector("svg")) confetti(check);
+      }
+      if (action === "water") {
+        pop(target);
+        animate(s.querySelector(".tile svg"), [
+          { transform: "rotate(-12deg)" },
+          { transform: "rotate(9deg)" },
+          { transform: "none" },
+        ]);
+      }
+      if (f && modal === "live")
+        f.querySelector(".primary").disabled =
+          !Object.values(sets).some(Boolean);
+      if (action.startsWith("range")) {
+        ink(s);
+        pop(target);
+      }
+      if (/^set\d|^ans|^mode/.test(action)) {
+        pop(target);
+        animate(target?.querySelector("path"), [
+          { strokeDasharray: "0 30" },
+          { strokeDasharray: "30 30" },
+        ]);
+      }
+      if (action.startsWith("date") || action.startsWith("filter")) {
+        pop(target);
+        appear(s.querySelector("article>.card:last-child"));
+        s.querySelectorAll(".dot").forEach((e) => pop(e));
+      }
+      if (
+        [
+          "apply",
+          "makego",
+          "postpone",
+          "cancel",
+          "skip",
+          "save",
+          "finish",
+        ].includes(action) ||
+        action.startsWith("exchange")
+      ) {
+        s.querySelectorAll("article>.card:first-of-type .week b").forEach(
+          (e, k) =>
+            animate(
+              e,
+              [{ transform: "rotateX(85deg)" }, { transform: "none" }],
+              390,
+              k * 38,
+            ),
+        );
+        appear(s.querySelector("article>.hero"));
+      }
+      appear(s.querySelector(".toast"));
+    }
+    const questions = [
+        "训练经验",
+        "训练场地",
+        "每周能练几次",
+        "每次多久",
+        "主要目标",
+        "时间安排",
+      ],
+      choices = [
+        ["刚开始", "有经验"],
+        ["健身房", "在家徒手"],
+        ["2 次", "3 次", "4 次"],
+        ["25 分钟", "45 分钟", "60 分钟"],
+        ["增强力量", "日常活动"],
+        ["固定日期", "时间不固定"],
+      ];
+    let custom = false,
+      preview = "",
+      draft = "",
+      sel = 0;
+    function moves(x) {
+      let arr =
+        x == "背部训练"
+          ? ["高位下拉", "坐姿划船", "单臂划船", "面拉", "哑铃弯举"]
+          : x == "胸肩训练"
+            ? ["哑铃卧推", "坐姿推肩", "夹胸", "侧平举", "绳索下压"]
+            : x == "腿部训练"
+              ? ["深蹲", "罗马尼亚硬拉", "腿举", "腿弯举", "提踵"]
+              : answers[1]
+                ? [
+                    "徒手深蹲",
+                    "斜板俯卧撑",
+                    "臀桥",
+                    "鸟狗式",
+                    "平板支撑",
+                    "提踵",
+                  ]
+                : [
+                    "箱式深蹲",
+                    "器械推胸",
+                    "坐姿划船",
+                    "臀桥",
+                    "哑铃推肩",
+                    "提踵",
+                  ];
+      return x == "全身训练" ? arr.slice(0, [3, 5, 6][answers[3]]) : arr;
+    }
+    function sheet() {
+      let t = "",
+        b = "",
+        q = queue[day],
+        options = (items, action, selected) =>
+          '<div class="choice">' +
+          items
+            .map((v, k) => btn(action + k, v, k == selected ? "on" : ""))
+            .join("") +
+          "</div>",
+        courses = ["全身训练", "胸肩训练", "背部训练", "腿部训练"],
+        detail = (x) =>
+          moves(x)
+            .map((v) =>
+              card(
+                row(
+                  grow(v) + sub((x == "全身训练" ? answers[0] + 2 : 3) + " 组"),
+                ),
+              ),
+            )
+            .join("");
+      switch (modal) {
+        case "setup":
+          t = "帮我制定计划";
+          b =
+            questions
+              .map(
+                (x, j) =>
+                  "<h3>" +
+                  x +
+                  "</h3>" +
+                  options(choices[j], "ans" + j, answers[j]),
+              )
+              .join("") + pri("preview", "生成我的课表");
+          break;
+        case "preview":
+          t = "每周 " + (answers[2] + 2) + " 次全身训练";
+          b =
+            hero(
+              "<h2>" +
+                choices[1][answers[1]] +
+                " · " +
+                choices[3][answers[3]] +
+                '</h2><p style="color:#423d32">' +
+                (answers[5]
+                  ? "按进度继续，漏练保留下一课。"
+                  : [
+                      "周二、周六",
+                      "周一、周三、周五",
+                      "周一、周三、周五、周日",
+                    ][answers[2]]) +
+                "</p>" +
+                (answers[4]
+                  ? "日常活动 · 轻松完成动作"
+                  : "增强力量 · 记录每组表现") +
+                "，每个动作 " +
+                (2 + answers[0]) +
+                " 组。",
+            ) +
+            title("第一课") +
+            detail("全身训练") +
+            pri("apply", "使用计划，从今天开始") +
+            sec("setup", "返回修改");
+          break;
+        case "make":
+          t = "今天补练背部";
+          b =
+            "<p>昨天保留为未训练。今天原定的腿部训练移到明天，下一课依次顺延。</p>" +
+            card(
+              [
+                ["今天", "腿部", "背部"],
+                ["明天", "胸肩", "腿部"],
+                ["周二", "休息", "胸肩"],
+              ]
+                .map(
+                  (v) =>
+                    '<div class="flow">' +
+                    sub(v[0]) +
+                    v[1] +
+                    i("arrow-right") +
+                    "<b>" +
+                    v[2] +
+                    "</b></div>",
+                )
+                .join(""),
+            ) +
+            pri("makego", "确认并开练") +
+            sec("start", "仍按原计划练腿");
+          break;
+        case "plan":
+          t = "调整课表";
+          b =
+            (custom ? card("下一课 · " + custom) : "") +
+            hero(
+              "<h2>" + plan + "</h2>" + sub(mode + " · 点击日期调整单次训练"),
+            ) +
+            queue
+              .map((v, j) =>
+                btn(
+                  "day" + j,
+                  grow("12 月 " + (7 + j) + " 日") +
+                    names[v] +
+                    i("chevron-right"),
+                  "item",
+                ),
+              )
+              .join("") +
+            title("排期方式") +
+            options(
+              ["每周固定", "按训练进度"],
+              "mode",
+              mode == "每周固定" ? 0 : 1,
+            ) +
+            "<p>按训练进度安排时，完成一课后再进入下一课。</p>" +
+            sec("setup", "重新制定计划");
+          break;
+        case "day":
+          t = "12 月 " + (day + 7) + " 日 · " + names[q];
+          b =
+            day < 5 || (done && day === 6)
+              ? "<p>历史记录保留在轨迹中。</p>" +
+                sec("date" + (day + 7), "查看当天记录")
+              : day == 5 && original()
+                ? pri("make", "今天补练") + sec("skip", "跳过这一次")
+                : day == 5
+                  ? "<p>当天未训练</p>"
+                  : sec("templates", "换个训练") +
+                    sec("rest", "移至明天") +
+                    sec("swap", "与下周的训练交换");
+          break;
+        case "swap":
+          t = "选择与今天交换的日期";
+          b = ["14 日 · 胸肩训练", "15 日 · 休息", "16 日 · 腿部训练"]
+            .map((v, j) => sec("exchange" + j, v))
+            .join("");
+          break;
+        case "rest":
+          t = "今天休息";
+          b =
+            "<p>下一课将安排在明天，今天不记为完成。</p>" +
+            pri("postpone", "确认休息") +
+            sec("close", "取消");
+          break;
+        case "templates":
+          t = "动作库与模板";
+          b = courses
+            .map((x, j) =>
+              item(
+                "dumbbell",
+                x,
+                moves(x).slice(0, 3).join(" · "),
+                "detail" + j,
+                j,
+              ),
+            )
+            .join("");
+          break;
+        case "detail":
+          t = draft;
+          b = detail(t) + pri("chosen", "用这套训练开练");
+          break;
+        case "confirmcancel":
+          t = "放弃这次训练？";
+          b =
+            "<p>本次记录的组数会清空，课表恢复到开练前的安排。</p>" +
+            pri("live", "继续训练") +
+            sec("cancel", "放弃并还原课表");
+          break;
+        case "live":
+          t = course;
+          const finished = Object.values(sets).filter(Boolean).length,
+            total =
+              moves(course).length *
+              (course == "全身训练" ? answers[0] + 2 : 3);
+          b =
+            '<div class="counter"><div class="line"><div style="width:' +
+            (finished / total) * 100 +
+            '%"></div></div>' +
+            finished +
+            " / " +
+            total +
+            " 组</div>" +
+            clockMarkup() +
+            '<div class="scroll">' +
+            moves(course)
+              .map((v, j) =>
+                card(
+                  "<h3>" +
+                    v +
+                    "</h3>" +
+                    row(
+                      Array.from(
+                        { length: course == "全身训练" ? answers[0] + 2 : 3 },
+                        (_, k) =>
+                          btn(
+                            "set" + j + k,
+                            sets[j + "" + k]
+                              ? i("check")
+                              : "第 " + (k + 1) + " 组",
+                            "grow " + (sets[j + "" + k] ? "on" : "muted"),
+                          ),
+                      ).join(""),
+                      "label",
+                    ),
+                ),
+              )
+              .join("") +
+            "</div>" +
+            pri(
+              "finish",
+              "结束训练 · 已记录 " +
+                Object.values(sets).filter(Boolean).length +
+                " 组",
+            ) +
+            btn("confirmcancel", "放弃这次训练", "cancel");
+          break;
+        case "result":
+          t = "训练完成";
+          b =
+            hero(
+              "<h1>" +
+                course +
+                "</h1>12 月 13 日 · " +
+                Object.values(sets).filter(Boolean).length +
+                " 组",
+            ) +
+            "<p>习惯与轨迹已同步。" +
+            (custom ? "下一课 · " + custom : "") +
+            "</p>" +
+            pri("close", "完成");
+          break;
+        case "history":
+          t = "训练记录";
+          b =
+            hero("<h2>本周 " + (done ? 4 : 3) + " 次训练</h2>") +
+            (done ? sec("result", "今天 · " + course) : "") +
+            [11, 9, 7]
+              .map((d) =>
+                sec(
+                  "date" + d,
+                  "12 月 " + d + " 日 · " + (d == 9 ? "腿部" : "胸肩") + "训练",
+                ),
+              )
+              .join("");
+          break;
+        case "settings":
+          t = "设置";
+          b =
+            sec("theme", "切换深浅外观") +
+            sec("setup", "训练偏好") +
+            sec("reset", "重置演示数据");
+          break;
+        case "body":
+          t = "记录身体指标";
+          b =
+            ["体重 kg", "体脂率 %", "腰围 cm", "静息心率 bpm"]
+              .map(
+                (v, j) =>
+                  v +
+                  '<input type="number" step="any" value="' +
+                  [weight, fat, waist, bpm][j] +
+                  '">',
+              )
+              .join("") + pri("save", "保存记录");
+          break;
+        case "add":
+          t = "新建习惯";
+          b =
+            '<input maxlength="16" placeholder="例如，睡前阅读">' +
+            pri("create", "添加到每天");
+          break;
+      }
+      return (
+        '<aside data-sheet="' +
+        modal +
+        '" onclick="if(event.target===this)act(\'close\')"><footer>' +
+        row(grow("<h2>" + t + "</h2>") + btn("close", i("x")), "top") +
+        b +
+        "</footer></aside>"
+      );
+    }
+    function toggle() {
+      const flip = () => {
+        document.title = document.body.classList.toggle("dark")
+          ? "LoopLog · 夜间"
+          : "LoopLog · 随心练";
+      };
+      if (document.startViewTransition && !reduce.matches)
+        document.startViewTransition(flip);
+      else flip();
+    }
+    function tip(t) {
+      notice = t;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        notice = "";
+        document.querySelectorAll(".toast").forEach((x) => x.remove());
+      }, 2400);
+    }
+    function act(a) {
+      if (
+        (a.startsWith("day") ||
+          ["setup", "templates", "plan", "start", "makego", "chosen"].includes(
+            a,
+          )) &&
+        live
+      ) {
+        page = 1;
+        modal = "live";
+        tip("请先结束或取消当前训练");
+        render();
+        return;
+      }
+      let n = Number(a.at(-1)),
+        prev = modal,
+        y = document.querySelector("footer")?.scrollTop || 0;
+      modal = "";
+      notice = "";
+      if (a.startsWith("tab")) {
+        page = n;
+        single = true;
+      } else if (a == "close") {
+      } else if (a == "theme") toggle();
+      else if (a == "reset") location.reload();
+      else if (a == "setup") {
+        page = 1;
+        modal = a;
+      } else if (a.startsWith("ans")) {
+        answers[+a[3]] = n;
+        modal = "setup";
+      } else if (a == "apply") {
+        plan = "每周 " + (answers[2] + 2) + " 次全身训练";
+        queue[6] = "全";
+        mode = answers[5] ? "按训练进度" : "每周固定";
+        changed = true;
+        custom = "全身训练";
+        tip("已启用 · 今天开始第一课");
+      } else if (a.startsWith("mode")) {
+        mode = n ? "按训练进度" : "每周固定";
+        if (n && original()) {
+          queue[6] = "拉";
+          custom = "腿部训练";
+          changed = true;
+        }
+        modal = "plan";
+      } else if (a.startsWith("day")) {
+        day = n;
+        modal = "day";
+      } else if (a == "skip") {
+        queue[5] = "休";
+        tip("已跳过昨天的训练");
+      } else if (a == "postpone" || a.startsWith("exchange")) {
+        custom = names[queue[6]];
+        queue[6] = a == "postpone" ? "休" : ["推", "休", "腿"][n];
+        changed = true;
+        tip("已调整 · " + (a == "postpone" ? 14 : 14 + n) + " 日安排" + custom);
+      } else if (a.startsWith("detail")) {
+        draft = ["全身训练", "胸肩训练", "背部训练", "腿部训练"][n];
+        modal = "detail";
+      } else if (["start", "makego", "chosen"].includes(a)) {
+        undo = [queue.slice(), custom, changed];
+        if (a == "makego") {
+          queue[6] = "拉";
+          custom = "腿部训练";
+        }
+        course = a == "chosen" ? draft : names[queue[6]];
+        queue[6] = Object.keys(names).find((k) => names[k] == course);
+        live = true;
+        startedAt = Date.now();
+        restUntil = 0;
+        sets = {};
+        modal = "live";
+      } else if (/^set\d/.test(a)) {
+        let id = a.slice(3);
+        sets[id] = !sets[id];
+        restUntil = sets[id] ? Date.now() + 60000 : 0;
+        modal = "live";
+      } else if (["extend", "skiprest", "resttime"].includes(a)) {
+        restUntil =
+          a == "extend"
+            ? Math.max(Date.now(), restUntil) + 15000
+            : a == "skiprest"
+              ? 0
+              : Date.now() + 60000;
+        modal = "live";
+      } else if (a == "cancel") {
+        [queue, custom, changed] = undo;
+        live = false;
+      } else if (a == "finish") {
+        if (!Object.values(sets).some(Boolean)) {
+          tip("请先记录一组");
+          modal = "live";
+        } else {
+          done = true;
+          live = false;
+          checks[3] = 1;
+          modal = "result";
+        }
+      } else if (a.startsWith("date")) {
+        page = 3;
+        date = +a.slice(4);
+      } else if (a.startsWith("filter")) filter = n;
+      else if (a.startsWith("range")) period = n;
+      else if (a == "water") water += 250;
+      else if (a.startsWith("check")) checks[+a.slice(5)] ^= 1;
+      else if (a == "create") {
+        let v = document.querySelector("input").value.trim();
+        if (!v) return act("add");
+        habits.push(v.replaceAll("&", "&amp;").replaceAll("<", "&lt;"));
+        checks.push(0);
+      } else if (a == "save") {
+        let vals = [...document.querySelectorAll("input")].map((x) => +x.value);
+        if (vals.every((v) => v > 0)) {
+          [weight, fat, waist, bpm] = vals;
+          tip("已保存");
+        } else {
+          modal = "body";
+          tip("请输入正数");
+        }
+      } else if (a == "sync") tip("示例数据已同步");
+      else modal = a;
+      render(a, prev);
+      if (prev && prev == modal && document.querySelector("footer"))
+        document.querySelector("footer").scrollTop = y;
+    }
+    document.addEventListener(
+      "click",
+      (e) => {
+        let s = e.target.closest("section");
+        if (s && !single && innerWidth > 760)
+          page = [...document.querySelectorAll("section")].indexOf(s);
+      },
+      true,
+    );
+    onresize = () => render();
+    onkeydown = (e) => {
+      if (e.key == "Escape") {
+        if (modal) act("close");
+        else {
+          single = false;
+          render();
+        }
+      }
+    };
+    render();
+  </script>
+</html>
+<!--ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
